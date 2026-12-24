@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>見本2：灯籠の模型（ババム第2回）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#05070d; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; display:flex; justify-content:center; }
+  .phone { position:relative; width:390px; height:844px; overflow:hidden; background:linear-gradient(180deg,#1a2140 0%, #232c52 34%, #2b3558 60%, #1a2140 100%); color:#f7f2e8; }
+  .logo { position:absolute; top:24px; left:20px; font-size:16px; font-weight:800; letter-spacing:.22em; }
+  .logo .dakuten { color:#ffb547; }
+  .head { position:absolute; top:86px; left:20px; right:20px; }
+  .head h1 { font-size:47px; font-weight:900; line-height:1.25; letter-spacing:-.01em; }
+  .head h1 .num { color:#ffb547; font-variant-numeric:tabular-nums; }
+  .head p { font-size:13px; color:#c9cde0; margin-top:10px; }
+  canvas { position:absolute; left:50%; top:262px; transform:translateX(-50%); }
+  .foot { position:absolute; left:16px; right:16px; bottom:20px; }
+  .ridge { display:flex; align-items:flex-end; gap:10px; background:rgba(10,14,28,.55); border:1px solid rgba(247,242,232,.14); border-radius:14px; padding:12px 14px; backdrop-filter:blur(2px); }
+  .ridge .blk { flex:1; text-align:center; }
+  .ridge .bars { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:30px; }
+  .ridge .bars i { display:block; width:9px; border-radius:2px 2px 0 0; background:#565c7d; }
+  .ridge .blk.on .bars i { background:#ffb547; }
+  .ridge .lbl { font-size:11px; color:#c9cde0; margin-top:6px; letter-spacing:.05em; }
+  .ridge .blk.on .lbl { color:#f7f2e8; font-weight:700; }
+  .ridge .cnt { font-size:10px; color:#9aa1bd; }
+  .quiet { font-size:13px; color:#e8e2d2; margin:12px 2px 0; }
+  .quiet b { color:#ffb547; }
+  .decide { width:100%; margin-top:12px; border:0; border-radius:14px; padding:16px 0; font-size:17px; font-weight:800; background:#ffb547; color:#23180a; box-shadow:0 10px 26px rgba(255,181,71,.35); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="logo">バ<span class="dakuten">゛</span>バ<span class="dakuten">゛</span>ム</div>
+  <div class="head">
+    <h1>今週末、<br>灯は<span class="num">3つ</span>。</h1>
+    <p>今週末は静か。次ににぎやかなのは、1月の3連休です。</p>
+  </div>
+  <canvas id="g" width="560" height="430"></canvas>
+  <div class="foot">
+    <div class="ridge">
+      <div class="blk on"><div class="bars"><i style="height:9px"></i><i style="height:13px"></i><i style="height:7px"></i></div><div class="lbl">今週末</div><div class="cnt">3件</div></div>
+      <div class="blk"><div class="bars"><i style="height:16px"></i><i style="height:22px"></i><i style="height:12px"></i></div><div class="lbl">年末年始</div><div class="cnt">38件</div></div>
+      <div class="blk"><div class="bars"><i style="height:26px"></i><i style="height:19px"></i><i style="height:24px"></i></div><div class="lbl">1月の3連休</div><div class="cnt">32件</div></div>
+      <div class="blk"><div class="bars"><i style="height:11px"></i><i style="height:15px"></i><i style="height:9px"></i></div><div class="lbl">2月</div><div class="cnt">13件</div></div>
+    </div>
+    <button class="decide">1件決める</button>
+  </div>
+</div>
+<script>
+const c=document.getElementById('g'), x=c.getContext('2d');
+// 円を切る構図：大きな地球が下と左右にはみ出す
+const CX=280, CY=330, R=300;
+let sea=x.createRadialGradient(CX-90,CY-140,60,CX,CY,R);
+sea.addColorStop(0,'#39477a'); sea.addColorStop(.55,'#2b3558'); sea.addColorStop(1,'#1c2447');
+x.beginPath(); x.arc(CX,CY,R,0,7); x.fillStyle=sea; x.fill();
+x.save(); x.beginPath(); x.arc(CX,CY,R,0,7); x.clip();
+x.fillStyle='#565c7d';
+x.beginPath();
+x.moveTo(-20,40); x.bezierCurveTo(120,-10,300,10,390,80); x.bezierCurveTo(430,120,390,160,350,170);
+x.bezierCurveTo(330,215,290,225,282,265); x.bezierCurveTo(292,330,255,385,205,370);
+x.bezierCurveTo(170,320,168,268,135,248); x.bezierCurveTo(85,222,78,150,30,120); x.bezierCurveTo(-5,95,-15,70,-20,40);
+x.closePath(); x.fill();
+x.fillStyle='#646c8c';
+function blob(cx,cy,rx,ry,rot){ x.beginPath(); x.ellipse(cx,cy,rx,ry,rot,0,7); x.fill(); }
+blob(415,88,26,15,-.5); blob(392,152,15,40,.35); blob(366,205,36,13,.5); blob(332,228,30,12,.35); blob(308,250,13,10,.3); blob(290,266,15,19,.2);
+x.restore();
+x.beginPath(); x.arc(CX,CY,R,0,7); x.strokeStyle='rgba(190,210,255,.4)'; x.lineWidth=2; x.stroke();
+// 消灯の灯籠（これから灯る：小さく・色なし）
+function lantern(cx,cy,s,lit,glyph){
+  x.save(); x.translate(cx,cy);
+  if(lit){ let g=x.createRadialGradient(0,0,2,0,0,44*s); g.addColorStop(0,'rgba(255,181,71,.85)'); g.addColorStop(1,'rgba(255,181,71,0)'); x.beginPath(); x.arc(0,0,44*s,0,7); x.fillStyle=g; x.fill(); }
+  x.beginPath();
+  const w=17*s,h=24*s,r=7*s;
+  x.moveTo(-w/2,-h/2+r); x.quadraticCurveTo(0,-h/2-3*s,w/2,-h/2+r); x.lineTo(w/2,h/2-r); x.quadraticCurveTo(0,h/2+3*s,-w/2,h/2-r); x.closePath();
+  x.fillStyle= lit? '#f7f2e8' : 'rgba(160,166,190,.35)'; x.fill();
+  x.strokeStyle= lit? 'rgba(120,80,20,.55)':'rgba(160,166,190,.5)'; x.lineWidth=1.2*s; x.stroke();
+  x.beginPath(); x.moveTo(-w/2,-h/6); x.lineTo(w/2,-h/6); x.moveTo(-w/2,h/6); x.lineTo(w/2,h/6);
+  x.strokeStyle= lit? 'rgba(255,181,71,.9)':'rgba(160,166,190,.35)'; x.stroke();
+  if(lit && glyph){ x.fillStyle='#8a5a10'; x.font='900 '+Math.round(13*s)+'px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(glyph,0,1); }
+  x.restore();
+}
+lantern(392,150,0.55,false); lantern(366,205,0.55,false); lantern(330,230,0.55,false); lantern(308,252,0.5,false); lantern(415,90,0.5,false);
+lantern(366,168,1.15,true,'馬'); lantern(300,232,1.0,true,'火'); lantern(392,120,0.9,true,'祭');
+</script>
+</div>
+</body>
+</html>

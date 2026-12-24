@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>見本3：切符＋灯の予報（ババム第2回）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#05070d; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; display:flex; justify-content:center; }
+  .phone { position:relative; width:390px; height:844px; overflow:hidden; background:linear-gradient(180deg,#141b36 0%, #1a2140 55%, #10162c 100%); color:#f7f2e8; }
+  .logo { position:absolute; top:22px; left:20px; font-size:17px; font-weight:800; letter-spacing:.16em; }
+  .logo .dot { color:#ffb547; }
+  .head { position:absolute; top:64px; left:20px; right:20px; }
+  .head .kicker { font-size:11px; letter-spacing:.16em; color:#9aa1bd; }
+  .head h1 { font-size:24px; font-weight:800; margin-top:6px; line-height:1.4; }
+  .head h1 b { color:#ffb547; }
+  .forecast { position:absolute; top:172px; left:16px; right:16px; display:flex; gap:8px; }
+  .fc { flex:1; background:rgba(247,242,232,.06); border:1px solid rgba(247,242,232,.12); border-radius:12px; padding:10px 8px 9px; text-align:center; }
+  .fc .t { font-size:10px; color:#9aa1bd; letter-spacing:.05em; }
+  .fc .bars { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:26px; margin:7px 0 5px; }
+  .fc .bars i { width:8px; border-radius:2px 2px 0 0; background:#565c7d; display:block; }
+  .fc.hot .bars i { background:#ffb547; }
+  .fc .n { font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .fc .n small { font-size:10px; color:#9aa1bd; font-weight:400; }
+  canvas { position:absolute; left:50%; top:308px; transform:translateX(-50%); }
+  .ticket { position:absolute; left:16px; right:16px; bottom:20px; background:#f7f2e8; color:#1c2130; border-radius:16px; box-shadow:0 18px 40px rgba(0,0,0,.5); display:flex; overflow:hidden; }
+  .ticket .main { flex:1; padding:15px 16px 13px; }
+  .ticket .kind { font-size:10px; letter-spacing:.14em; color:#a06a10; font-weight:700; }
+  .ticket .name { font-size:18px; font-weight:900; margin-top:4px; }
+  .ticket .meta { font-size:12.5px; color:#454b5e; margin-top:5px; line-height:1.55; }
+  .ticket .meta b { color:#c2531d; }
+  .ticket .stamp { display:inline-block; font-size:10px; font-weight:700; color:#a07c14; border:1.5px solid #d9a92c; border-radius:5px; padding:2px 6px; transform:rotate(-3deg); margin-top:7px; }
+  .ticket .perf { width:0; border-left:2px dashed #c9c2ae; margin:10px 0; }
+  .ticket .stub { width:86px; padding:15px 10px 13px; text-align:center; background:#fdfaf2; }
+  .ticket .stub .d { font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .ticket .stub .d small { font-size:11px; }
+  .ticket .stub .left { font-size:10px; color:#a06a10; font-weight:700; margin-top:3px; }
+  .ticket .stub button { margin-top:10px; width:100%; border:0; border-radius:9px; padding:8px 0; font-size:11.5px; font-weight:700; background:#ffb547; color:#23180a; }
+  .ticket .stub .send { background:#e8e2d4; color:#454b5e; margin-top:6px; }
+  .ad { position:absolute; right:20px; bottom:196px; font-size:9.5px; color:#6d7490; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="logo">ババム<span class="dot">●</span></div>
+  <div class="head">
+    <div class="kicker">灯の予報</div>
+    <h1>今週末は静か。<br>次の休みは <b>1月の3連休</b>。</h1>
+  </div>
+  <div class="forecast">
+    <div class="fc"><div class="t">今週末</div><div class="bars"><i style="height:8px"></i><i style="height:11px"></i></div><div class="n">3<small> 件</small></div></div>
+    <div class="fc"><div class="t">年末年始</div><div class="bars"><i style="height:15px"></i><i style="height:20px"></i></div><div class="n">38<small> 件</small></div></div>
+    <div class="fc hot"><div class="t">1月の3連休</div><div class="bars"><i style="height:24px"></i><i style="height:18px"></i></div><div class="n">32<small> 件</small></div></div>
+    <div class="fc"><div class="t">2月</div><div class="bars"><i style="height:10px"></i><i style="height:13px"></i></div><div class="n">13<small> 件</small></div></div>
+  </div>
+  <canvas id="g" width="360" height="300"></canvas>
+  <div class="ad">宿のリンクは広告です</div>
+  <div class="ticket">
+    <div class="main">
+      <div class="kind">決めた1件 ・ 3連休のおすすめ</div>
+      <div class="name">金杯（競馬）</div>
+      <div class="meta">1月11日（月・祝）　中山競馬場（船橋）<br>理由：<b>3連休の最終日</b>。泊まりでも日帰りでも行ける。</div>
+      <span class="stamp">12/24 確認済</span>
+    </div>
+    <div class="perf"></div>
+    <div class="stub">
+      <div class="d">1/11<small>（月）</small></div>
+      <div class="left">あと18日</div>
+      <button>宿を見る</button>
+      <button class="send">送る</button>
+    </div>
+  </div>
+</div>
+<script>
+const c=document.getElementById('g'), x=c.getContext('2d');
+const CX=180, CY=150, R=138;
+let sea=x.createRadialGradient(CX-35,CY-50,30,CX,CY,R);
+sea.addColorStop(0,'#2b3558'); sea.addColorStop(1,'#171f3d');
+x.beginPath(); x.arc(CX,CY,R,0,7); x.fillStyle=sea; x.fill();
+x.save(); x.beginPath(); x.arc(CX,CY,R,0,7); x.clip();
+x.fillStyle='#454f70';
+x.beginPath(); x.moveTo(0,20); x.bezierCurveTo(80,0,170,10,215,55); x.bezierCurveTo(240,85,215,110,195,118);
+x.bezierCurveTo(185,150,160,158,155,185); x.bezierCurveTo(162,225,140,255,110,245); x.bezierCurveTo(88,212,88,180,62,166);
+x.bezierCurveTo(30,150,25,95,0,70); x.closePath(); x.fill();
+x.fillStyle='#565c7d';
+function blob(cx,cy,rx,ry,rot){ x.beginPath(); x.ellipse(cx,cy,rx,ry,rot,0,7); x.fill(); }
+blob(232,62,13,8,-.5); blob(220,98,8,20,.35); blob(205,122,18,7,.5); blob(188,134,15,6,.35); blob(176,146,7,5,.3); blob(168,154,8,10,.2);
+x.restore();
+x.beginPath(); x.arc(CX,CY,R,0,7); x.strokeStyle='rgba(190,210,255,.35)'; x.lineWidth=1.5; x.stroke();
+[[205,120],[188,133],[220,96]].forEach(p=>{
+  let g=x.createRadialGradient(p[0],p[1],1,p[0],p[1],17);
+  g.addColorStop(0,'rgba(255,181,71,.95)'); g.addColorStop(1,'rgba(255,181,71,0)');
+  x.beginPath(); x.arc(p[0],p[1],17,0,7); x.fillStyle=g; x.fill();
+  x.beginPath(); x.arc(p[0],p[1],4,0,7); x.fillStyle='#ffb547'; x.fill();
+});
+</script>
+</div>
+</body>
+</html>

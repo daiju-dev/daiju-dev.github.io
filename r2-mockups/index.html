@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ババム第2回 見本の比較（最初の画面×3方向）</title>
+<style>
+  body { background:#0b0e18; color:#e8eaf2; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; margin:0; padding:24px 14px 48px; }
+  h1 { font-size:19px; }
+  p.lead { color:#a7aec2; font-size:13.5px; line-height:1.7; max-width:640px; }
+  .row { display:flex; gap:18px; flex-wrap:wrap; margin-top:22px; }
+  .item { width:390px; }
+  .item h2 { font-size:15px; margin:0 0 4px; }
+  .item p { font-size:12.5px; color:#a7aec2; line-height:1.65; margin:0 0 10px; }
+  iframe { width:390px; height:844px; border:1px solid #2a3050; border-radius:14px; background:#000; }
+  a { color:#ffb547; }
+</style>
+</head>
+<body>
+<h1>ババム第2回：最初の画面の見本（3方向）</h1>
+<p class="lead">第2回発展相談の統合案の上位3方向について、最初の画面だけを作った見本です。本体の index.html とは別ファイルで、実データではなく見本用の仮の内容です。スマホで開いて、開いて3秒の印象で比べてください。判定の物差し：「行事を全部消しても絵として成り立つか（0件テスト）」「幅を縮めても主役が1つ言えるか」。</p>
+<div class="row">
+  <div class="item">
+    <h2>見本1：夜の卓上ジオラマ＋温白カード</h2>
+    <p>agyの1位＋Claude反論の修正（陸を明るく／カードは温白に決め打ち／待機灯は薄く・押せない）。開いた瞬間に1件へ着地済みで、下に切符カードが1枚浮く。</p>
+    <iframe src="mock1_diorama.html"></iframe>
+  </div>
+  <div class="item">
+    <h2>見本2：灯籠の模型</h2>
+    <p>Claudeの1位。地球を「日没20分後」にし、円を切って日本を大きく。灯は点ではなく灯籠。「今週末、灯は3つ。」と言い切り、帯には件数の山。消灯の灯籠は「これから灯る」分。</p>
+    <iframe src="mock2_lantern.html"></iframe>
+  </div>
+  <div class="item">
+    <h2>見本3：切符＋灯の予報</h2>
+    <p>agy反論の1位・2位の組み合わせ。静かな週は「次の休み」へ送る予報が主役で、決めた1件は切符（半券つき）で出る。宿リンクの近くに広告表示も最初から入れた形。</p>
+    <iframe src="mock3_ticket_forecast.html"></iframe>
+  </div>
+</div>
+</body>
+</html>
