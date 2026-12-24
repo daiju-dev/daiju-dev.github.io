@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<rect width="100" height="100" fill="#04060a"/>
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#5a84a5"/><stop offset="0.5" stop-color="#426685"/><stop offset="1" stop-color="#1a3551"/>
+</linearGradient>
+<clipPath id="globeClip"><circle cx="50" cy="50" r="35"/></clipPath>
+</defs>
+<circle cx="50" cy="50" r="35" fill="url(#sea)"/>
+<g clip-path="url(#globeClip)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="1.54" fill="none" transform="rotate(-14 50 50)">
+<line x1="32.50" y1="80.31" x2="67.50" y2="80.31"/><line x1="19.69" y1="67.50" x2="80.31" y2="67.50"/><line x1="15.00" y1="50.00" x2="85.00" y2="50.00"/><line x1="19.69" y1="32.50" x2="80.31" y2="32.50"/><line x1="32.50" y1="19.69" x2="67.50" y2="19.69"/><ellipse cx="50" cy="50" rx="17.50" ry="35"/><ellipse cx="50" cy="50" rx="30.31" ry="35"/><ellipse cx="50" cy="50" rx="0.1" ry="35"/>
+</g>
+<path d="M 57.00 62.60 L 68.18 41.12 A 12.6 12.6 0 1 0 45.82 41.12 Z" fill="#ffd977" stroke="#0b1018" stroke-width="3.50" stroke-linejoin="round"/>
+<circle cx="57.00" cy="35.30" r="5.07" fill="#0b1018"/>
+</svg>
