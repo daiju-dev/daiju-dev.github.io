@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ババム">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="icon" type="image/svg+xml" href="icons/icon-any.svg">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <script>
   // ファイルを直接開いた時は manifest を読めず、ブラウザがエラーを出すので外す
@@ -36,9 +36,9 @@
     --sea: #2c628c; --land: #93a17f; --coast: #d3dcc0;
     --grid: rgba(255,255,255,.07); --rim: rgba(160,200,255,.35); --shade-mid: rgba(4,8,18,.05); --shade: rgba(4,8,18,.42);
     --night: 5 9 22; --dusk: 214 116 58; --air: rgba(96,158,255,.38); --ring: transparent;
-    /* 会場の印。1 が最も近い開催、past は窓の中の開催日をすべて過ぎた会場 */
+    /* 会場の印。1 が最も近い開催、past は窓の中の開催日をすべて過ぎた会場。void は日程が未確認の会場（輪だけの印）の中の色 */
     --mark-1: #ffd977; --mark-2: #f2bf6d; --mark-3: #d1a672; --mark-4: #ab9279; --mark-past: #808895;
-    --mark-edge: #0b1018; --mark-active: #ffffff; --mark-core: #fffaf0;
+    --mark-edge: #0b1018; --mark-active: #ffffff; --mark-core: #fffaf0; --mark-void: rgba(8,13,24,.62);
     /* ジャンルの印 */
     --g-football: #7fd6a2; --g-basketball: #f5a65b; --g-f1: #f08a80; --g-festival: #f0c86a; --g-fireworks: #ff9ec4; --g-horse-racing: #c9b2ea; --g-countdown: #4ca6ff; --g-christmas-market: #5db32f; --g-other: #b4b9c0;
     /* 形と書体 */
@@ -53,7 +53,7 @@
     --grid: rgba(52,78,94,.13); --rim: rgba(70,62,46,.75); --shade-mid: rgba(96,78,44,.02); --shade: rgba(96,78,44,.2);
     --night: none; --dusk: none; --air: transparent; --ring: rgba(70,62,46,.4);
     --mark-1: #b3240f; --mark-2: #bd4526; --mark-3: #b0683f; --mark-4: #a1805a; --mark-past: #a09885;
-    --mark-edge: #fffbf1; --mark-active: #1f4a63; --mark-core: transparent;
+    --mark-edge: #fffbf1; --mark-active: #1f4a63; --mark-core: transparent; --mark-void: rgba(255,251,241,.72);
     --g-football: #2c7a4b; --g-basketball: #b85c14; --g-f1: #a83a2e; --g-festival: #b0701a; --g-fireworks: #bb3a72; --g-horse-racing: #654a9c; --g-countdown: #0f4c8a; --g-christmas-market: #2f4a0c; --g-other: #6b6455;
     --head-font: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; --radius: 5px; --pill: 4px;
   }
@@ -75,10 +75,16 @@
   h1 { font-size: 14px; font-weight: 600; line-height: 24px; color: var(--ink-2); }
   #headline { min-height: 72px; margin: 12px 0 8px; font-family: var(--head-font); font-weight: 700; line-height: 1.3; }
   #headline span { display: block; }
+  #headline { word-break: auto-phrase; } /* 行の途中で折れる時は言葉の切れ目で（対応していないブラウザでは今までどおり） */
   #headline .when { font-size: 19px; }
   #headline .count { font-size: 32px; }
   #headline .count.long { font-size: 22px; }
   #headline .next { margin-top: 4px; font-size: 16px; font-weight: 600; color: var(--ink-2); }
+  /* 次の行事への案内。押すと詳細カードが開く */
+  #headline button.next {
+    display: block; min-height: 40px; padding: 2px 0; border: 0; background: none; text-align: left; line-height: 1.4; pointer-events: auto;
+    color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; text-shadow: inherit;
+  }
   #headline .note { margin-top: 4px; font: 400 13px/1.5 system-ui, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif; color: var(--ink-2); }
   #headline .note b { font-weight: 600; color: var(--alert); }
   #headline .keep, #c-time .keep { display: inline-block; }
@@ -94,14 +100,33 @@
     overflow-x: auto; overscroll-behavior-x: contain; pointer-events: auto; scrollbar-width: none;
   }
   #chips::-webkit-scrollbar, #nearby::-webkit-scrollbar { display: none; }
-  #chips button, #list-toggle, #zoom-reset {
+  #chips button, #setup-genres button, #setup-done, #list-toggle, #zoom-reset {
     flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
     min-height: 40px; padding: 0 14px; border-radius: var(--pill); background: var(--panel); border: 1px solid var(--line);
   }
-  #chips button:hover, #list-toggle:hover, #zoom-reset:hover { border-color: var(--line-2); }
-  #chips button[aria-pressed="true"], #list-toggle[aria-expanded="true"] { background: var(--on); border-color: var(--on); color: var(--on-ink); font-weight: 600; }
+  #chips button:hover, #setup-genres button:hover, #list-toggle:hover, #zoom-reset:hover { border-color: var(--line-2); }
+  #chips button[aria-pressed="true"], #setup-genres button[aria-pressed="true"], #list-toggle[aria-expanded="true"] { background: var(--on); border-color: var(--on); color: var(--on-ink); font-weight: 600; }
   #zoom-reset { position: fixed; top: calc(var(--head) + 4px); right: 16px; }
   .icon { width: 14px; height: 14px; flex: none; }
+
+  /* 初回だけ出すジャンルの選択。地球儀を塞がないよう、詳細カードと同じ場所に小さく出す。カードや一覧を開いている間は引っ込める */
+  #setup {
+    position: fixed; right: 20px; bottom: calc(var(--foot) + 12px); width: 360px; padding: 14px 16px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  #setup { max-height: calc(100% - var(--foot) - 72px); overflow-y: auto; }
+  #setup h2 { font-family: var(--head-font); font-size: 17px; line-height: 1.4; }
+  #setup p { font-size: 12px; color: var(--ink-2); }
+  #setup-genres { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  #setup-genres button { background: var(--panel-2); }
+  #setup-done { width: 100%; justify-content: center; min-height: 44px; border-color: var(--line-2); font-weight: 600; }
+  body.has-card #setup, body.has-sheet #setup { display: none; }
+
+  /* 操作の結果や、開けなかったリンクの知らせ */
+  #toast {
+    position: fixed; left: 50%; top: 56px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; font-size: 14px;
+    background: var(--on); color: var(--on-ink); border-radius: var(--radius); pointer-events: none;
+  }
 
   #card {
     position: fixed; right: 20px; bottom: calc(var(--foot) + 12px); width: 320px; padding: 14px 16px;
@@ -113,6 +138,17 @@
   #card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
   #card dt { color: var(--ink-2); }
   #card .sub { display: block; font-size: 12px; color: var(--ink-2); }
+  /* 日程の確かさ。印は地球儀の丸と同じで、塗りが確認済み、輪だけが未確認。必ず文字を添える */
+  #c-state { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; }
+  #c-state b { font-size: 14px; font-weight: 600; }
+  #c-state b::before, .state::before {
+    content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1.5px solid currentColor; border-radius: 50%;
+  }
+  #c-state.sure b::before, .state.sure::before { background: currentColor; }
+  #share { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: var(--pill); background: var(--panel-2); border: 1px solid var(--line-2); }
+  .state { margin-right: 8px; white-space: nowrap; }
+  .state.sure { color: var(--ink); font-weight: 600; }
+  .state::before { width: 7px; height: 7px; margin-right: 4px; }
   #c-proxy { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
   /* 申込締切の印。締切の情報があるイベントにだけ出る。soon は残りわずか、over は締切を過ぎた物 */
   .deadline { display: flex; width: fit-content; align-items: center; gap: 6px; margin: 3px 0 2px; font-size: 12px; font-weight: 600; color: var(--alert); }
@@ -153,14 +189,22 @@
   #rows h3 { position: sticky; top: 0; padding: 4px 16px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--panel-2); }
   #rows h3.due { color: var(--alert); }
   #rows ul { list-style: none; padding: 0; }
-  #rows button {
+  #rows button, #rows summary {
     display: grid; grid-template-columns: 76px 14px 1fr; align-items: baseline; gap: 0 8px;
     width: 100%; min-height: 48px; padding: 7px 16px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line);
   }
-  #rows button:hover { background: var(--panel-2); }
+  #rows button:hover, #rows summary:hover { background: var(--panel-2); }
   #rows button[aria-current="true"] { background: var(--panel-on); }
-  #rows button:focus-visible { outline-offset: -2px; }
-  #rows button.past { color: var(--ink-2); }
+  #rows button:focus-visible, #rows summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  #rows button.past, #rows summary.past { color: var(--ink-2); }
+  /* 続けて開かれる行事の束。押すと1件ずつに開く */
+  #rows summary { grid-template-columns: 76px 14px 1fr 10px; cursor: pointer; }
+  #rows summary::-webkit-details-marker { display: none; }
+  #rows summary::after { content: ""; align-self: center; width: 7px; height: 7px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  #rows details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+  #rows .until { display: block; font-size: 13px; white-space: nowrap; }
+  #rows details ul { background: var(--panel-2); }
+  #rows details ul button:hover { background: var(--panel-on); }
   #rows .date { font-size: 14px; font-variant-numeric: tabular-nums; }
   #rows .icon { align-self: start; margin-top: 5px; }
   #rows .sub { display: block; font-size: 12px; color: var(--ink-2); }
@@ -175,13 +219,14 @@
   h1, #headline, footer { text-shadow: 0 0 2px var(--space), 0 0 8px var(--space); } /* 拡大して陸に重なっても読めるように */
 
   /* 紙の地図だけの飾り：切符の形。日付のタグとチップは左右に、詳細カードは半券の境目に切り込みを入れる */
-  :root[data-theme="paper"] #chips button, :root[data-theme="paper"] #rows .date {
+  :root[data-theme="paper"] #chips button, :root[data-theme="paper"] #setup-genres button, :root[data-theme="paper"] #rows .date {
     --cut: 4px;
     mask: radial-gradient(circle at 0 50%, transparent var(--cut), black calc(var(--cut) + .5px)) left / 51% 100% no-repeat,
           radial-gradient(circle at 100% 50%, transparent var(--cut), black calc(var(--cut) + .5px)) right / 51% 100% no-repeat;
   }
-  :root[data-theme="paper"] #chips button:focus-visible { outline-offset: -4px; } /* 外側の枠は切り込みで消えるため内側に出す */
+  :root[data-theme="paper"] #chips button:focus-visible, :root[data-theme="paper"] #setup-genres button:focus-visible { outline-offset: -4px; } /* 外側の枠は切り込みで消えるため内側に出す */
   :root[data-theme="paper"] #rows button { grid-template-columns: 88px 14px 1fr; }
+  :root[data-theme="paper"] #rows summary { grid-template-columns: 88px 14px 1fr 10px; }
   :root[data-theme="paper"] #rows .date {
     --cut: 3px; padding: 1px 0; text-align: center; font-size: 13px; font-weight: 600;
     color: var(--on); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 2px;
@@ -211,9 +256,16 @@
   @media (min-width: 1000px) and (min-height: 561px) { #chips { flex-wrap: wrap; width: 400px; max-width: none; } }
   @media (min-width: 601px) { footer br { display: none; } }
   @media (max-width: 600px) {
-    #card, #sheet { left: 12px; right: 12px; width: auto; }
-    #card, #sheet, #sheet.venue { bottom: calc(var(--foot) + 4px); }
+    #card, #sheet, #setup { left: 12px; right: 12px; width: auto; }
+    #card, #sheet, #sheet.venue, #setup { bottom: calc(var(--foot) + 4px); }
     #sheet.venue { top: auto; max-height: min(44%, 100% - var(--head) - var(--foot) - 12px); }
+    #setup { max-height: calc(100% - var(--head) - var(--foot) - 12px); }
+  }
+  /* 低い画面では、設定が地球儀を覆って灯の変化が見えなくなるので、ジャンルを横1列にして低くする */
+  @media (max-height: 740px) and (max-width: 999px) {
+    #setup { padding: 10px 16px 12px; }
+    #setup-genres { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 6px -16px 8px; padding: 2px 16px; }
+    #setup-genres::-webkit-scrollbar { display: none; }
   }
   @media (max-width: 350px) {
     #tools { gap: 6px; }
@@ -232,7 +284,7 @@
 </script>
 </head>
 <body>
-<canvas id="globe" role="img" aria-label="イベントの会場を丸い印で示した地球儀。同じ内容は「一覧」ボタンから文字で読めます"></canvas>
+<canvas id="globe" role="img" aria-label="イベントの会場を丸い印で示した地球儀。塗った丸は日程を確認済み、輪だけの丸は未確認。同じ内容は「一覧」ボタンから文字で読めます"></canvas>
 <header>
   <h1>ババム</h1>
   <p id="headline" aria-live="polite"></p>
@@ -259,6 +311,7 @@
   <div id="c-stub" aria-hidden="true"></div>
   <div class="genre" id="c-genre"></div>
   <h2 id="c-title"></h2>
+  <div id="c-state"><p><b id="c-sure"></b><span class="sub" id="c-sure-note"></span></p><button id="share" type="button">共有</button></div>
   <p id="c-deadline" class="deadline" hidden></p>
   <dl>
     <dt>日時</dt><dd><span id="c-time"></span><span class="sub" id="c-period" hidden></span><span class="sub" id="c-time-viewer"></span></dd>
@@ -268,7 +321,14 @@
   <p id="c-note"></p>
   <div id="c-links" hidden></div>
 </section>
-<footer><span>大きく目立つ丸ほど開催日が近い会場。</span><span class="sun-only">明るい側はいま昼。</span><br><span>JRA重賞・花火・祭り・年末イベント・Bリーグの日程。</span><span>開催状況は示していません。</span></footer>
+<section id="setup" aria-labelledby="setup-title" aria-live="polite" hidden>
+  <h2 id="setup-title">どんな行事を見たい？</h2>
+  <p>いくつでも選べます。あとから変えられます。</p>
+  <div id="setup-genres" role="group" aria-labelledby="setup-title"></div>
+  <button id="setup-done" type="button"></button>
+</section>
+<p id="toast" role="status" hidden></p>
+<footer><span>大きく目立つ丸ほど開催日が近い会場。</span><span class="sun-only">明るい側はいま昼。</span><br><span>JRA重賞・花火・祭り・年末イベント・Bリーグの日程。</span><span>輪だけの丸は日程が未確認。</span><span>開催状況は示していません。</span></footer>
 
 <script>
 "use strict";
@@ -293,6 +353,8 @@ const DATA_DATE = "2026-12-24";
 
 // 実データ。data/ の CSV の中身をそのまま貼った物（file:// で開けるよう埋め込む）。
 // 更新する時は CSV を丸ごと貼り替え、DATA_DATE も直す。startsAt が日付のみの行は時刻未定。
+// id は共有リンク（#e=<id>）の行き先。一度入れた行の id は変えない・使い回さない・行ごと消さない（送られたリンクが切れるため。D21）。
+//   新しい行には、その種類のいちばん大きい番号の次を振る。中止になった行事も行を残す
 // 任意の列（あれば取り込み、無ければ何も出さない）：
 //   officialUrl      詳細カードに「公式サイト」のリンクが出る。行事・会場・主催者のどれかの公式ページで、空欄は「確認できた物が無い」の意味。
 //                    空欄を埋めるのは tools/fill_official_urls.mjs（Wikidata から。CSV とここの両方を書き換える）。推測では入れない
@@ -3341,12 +3403,23 @@ const monthJa = day => `${+day.slice(5, 7)}月`;
 const dateJa = day => `${monthJa(day)}${+day.slice(8, 10)}日`;
 const withWeekday = (day, text = dateJa(day)) => `${text}（${DAYS[weekday(day)]}）`;
 
-// 時間窓。range は [最初の日, 最後の日]、when は一文の前半。name は0件の案内、title は一覧の見出しで使う呼び方（省くと label から作る）
+// 金曜の NIGHT_FROM 時からは、「今週末」に今夜の行事も入れて「今夜から日曜まで」と言う
+const NIGHT_FROM = 17;
+const isFridayNight = () => { const d = new Date(); return d.getDay() === 5 && d.getHours() >= NIGHT_FROM; };
+const dayInMonth = (from, day) => monthJa(from) === monthJa(day) ? `${+day.slice(8)}日` : dateJa(day); // from と同じ月なら日だけ
+
+// 時間窓。range は [最初の日, 最後の日]、when はその期間の書き方。lead は一文の前半（省くと when と同じ）。
+// name は0件の案内、title は一覧の見出しで使う呼び方（省くと label から作る）
 const WINDOWS = {
   weekend: {
     label: "今週末",
-    range: today => { const w = weekday(today), sat = addDays(today, w === 0 ? -1 : 6 - w); return [sat, addDays(sat, 1)]; },
-    when: ([sat, sun]) => `${withWeekday(sat)}・${withWeekday(sun, monthJa(sat) === monthJa(sun) ? `${+sun.slice(8)}日` : dateJa(sun))}`,
+    range: (today, friday = false) => {
+      if (friday) return [today, addDays(today, 2)];
+      const w = weekday(today), sat = addDays(today, w === 0 ? -1 : 6 - w); return [sat, addDays(sat, 1)];
+    },
+    when: ([first, sun]) => `${withWeekday(first)}${daysFrom(first, sun) > 1 ? "〜" : "・"}${withWeekday(sun, dayInMonth(first, sun))}`,
+    // 土曜は「今日から日曜まで」。日曜は過ぎた土曜の分も数えているので、日付つきの「今週末」に戻す
+    lead: ([first, sun]) => daysFrom(first, sun) > 1 ? "今夜から日曜まで" : first === today ? "今日から日曜まで" : `今週末（${dateJa(first)}・${dayInMonth(first, sun)}）`,
   },
   month: { label: "今月", range: today => [today.slice(0, 8) + "01", today.slice(0, 8) + "31"], when: ([first]) => monthJa(first) },
   future: { // 来月以降のすべて。早めの手配が要る物を取りこぼさないための窓
@@ -3443,7 +3516,7 @@ const PAST_TIER = { days: Infinity, size: 3.5, glow: 0.05 };
 const THEMES = { sun: "光の地球", paper: "紙の地図" };
 const THEME = {}; // 今の見た目の色。CSS の変数から読む
 function readTheme() {
-  for (const n of ["sea", "land", "coast", "grid", "rim", "shade-mid", "shade", "air", "ring", "mark-edge", "mark-active", "mark-core"]) THEME[n] = cssColor(n);
+  for (const n of ["sea", "land", "coast", "grid", "rim", "shade-mid", "shade", "air", "ring", "mark-edge", "mark-active", "mark-core", "mark-void", "ink", "space"]) THEME[n] = cssColor(n);
   const night = cssColor("night");
   THEME.night = night === "none" ? null : { dark: night.split(" ").map(Number), dusk: cssColor("dusk").split(" ").map(Number) };
   TIERS.forEach((tier, i) => { tier.color = cssColor(`mark-${i + 1}`); });
@@ -3460,8 +3533,13 @@ const NEAR_R = 800;         // 地球の半径がこの px を超えたら細か
 const canvas = document.getElementById("globe");
 const ctx = canvas.getContext("2d");
 const view = { lon: 0, lat: 0, w: 0, h: 0, cx: 0, cy: 0, restY: 0, openY: 0, base: 1, zoom: 1, r: 1 }; // r = base（全体表示の半径）× zoom
-let today = localToday(), range = null, sun = sunVec(Date.now());
-let span = "weekend", genre = "all";
+const LINK_ZOOM = 3;        // 共有リンクから開いた時に寄る倍率（日本がほぼ入る）
+const LOOK_S = 10;          // 初回の設定を出すまでに、地球儀だけを見せておく秒数
+let today = localToday(), fridayNight = isFridayNight(), range = null, sun = sunVec(Date.now());
+let span = "weekend", genre = "all"; // genre は "all" か、選んだジャンルの配列
+let guide = [];             // 窓の中が0件の時に、代わりに灯して案内する行事
+let lookLeft = 0;           // 初回の設定を出すまでの残り秒数。0 なら出さない
+let setup = false;          // 初回の設定を出しているか
 let markers = [];           // 今出している会場。後ろほど開催が近く（同じ日なら件数が多く）、手前に描く
 let dirty = true;
 let selected = null;        // 詳細カードに出しているイベント
@@ -3473,10 +3551,15 @@ let pinch = null;           // 2本指の操作の直前の状態 { dist, x, y }
 const pointers = new Map(); // 押している指 id → { x, y }
 let drag = null, spin = { lon: 0, lat: 0 }; // spin は惰性の速さ（度/秒）
 
-const ofGenre = ev => genre === "all" || ev.genre === genre;
-const shown = ev => ofGenre(ev) && lastDayOf(ev) >= range[0] && dayOf(ev) <= range[1]; // 会期と窓が1日でも重なる物
+const ofGenre = ev => genre === "all" || genre.includes(ev.genre);
+const beforeTonight = ev => fridayNight && dayOf(ev) === today && lastDayOf(ev) === today && hasTime(ev.startsAt) && +ev.startsAt.slice(11, 13) < NIGHT_FROM; // 金曜の昼に始まった、その日だけの物
+const fits = (ev, key, [from, to]) => lastDayOf(ev) >= from && dayOf(ev) <= to && !(key === "weekend" && beforeTonight(ev)); // 会期と窓が1日でも重なる物
+const shown = ev => ofGenre(ev) && fits(ev, span, range);
 const isPast = ev => lastDayOf(ev) < today;
+const isSure = ev => ev.status === "confirmed"; // 公式発表と照合済み。ほかの値はすべて未確認として扱う
+const raised = () => selected || sheet || setup; // 画面の下側に何か出ている間は、地球儀を上げておく
 const activeVenue = () => selected ? venueOf.get(selected) : sheet && sheet.venue;
+const genreKeys = [...new Set([...Object.keys(GENRES), ...ALL_EVENTS.map(ev => ev.genre)])].filter(key => ALL_EVENTS.some(ev => ev.genre === key)); // データにあるジャンル。チップの並び順
 const upcoming = () => SORTED_EVENTS.filter(ev => ofGenre(ev) && !isPast(ev));
 
 // ---- 向きと拡大 ----------------------------------------------------------
@@ -3549,7 +3632,7 @@ function resize() {
   // 地球儀の中心の高さ。狭い画面ではカードや一覧が下部に全幅で出るので、出ている間は隠れない所まで上げる
   view.restY = view.openY = top + (view.h - top - foot) / 2;
   if (view.w <= 600) view.openY = Math.max(top + 8 + view.base, Math.min(view.restY, view.h - foot - 230 - view.base));
-  view.cy = selected || sheet ? view.openY : view.restY;
+  view.cy = raised() ? view.openY : view.restY;
   setZoom(view.zoom);
 }
 
@@ -3675,6 +3758,8 @@ function drawNight() {
 }
 
 const markerSize = v => v.tier.size * Math.max(0.8, Math.min(1, view.base / 300)) * Math.min(1.5, view.zoom ** 0.15);
+// 重ねる順。日程を確認済みの会場は、未確認の輪に隠れないよう必ず手前に描く。それぞれの中では、開催が近い会場ほど手前
+const layers = () => [...markers.filter(v => !v.sure), ...markers.filter(v => v.sure)];
 function drawMarkers() {
   const active = activeVenue();
   for (const v of markers) {
@@ -3684,14 +3769,14 @@ function drawMarkers() {
   }
   // 描く順は回転で変わらない（重なった丸の前後が入れ替わってちらつかない）
   const disc = (v, size) => { ctx.beginPath(); ctx.arc(v.x, v.y, size, 0, 2 * Math.PI); };
-  const order = active ? [...markers.filter(v => v !== active), active] : markers;
+  const order = active ? [...layers().filter(v => v !== active), active] : layers();
   if (THEME.night) { // 灯のにじみ。丸より先にまとめて描き、隣り合う灯は光が重なって明るくなる。夜ほど、開催が近いほど、広く強い
     ctx.globalCompositeOperation = "screen";
     for (const v of order) {
       if (!v.fade) continue;
-      const dark = 1 - daylight(sunHeight(v.vec)), reach = markerSize(v) * (1.6 + 3.4 * dark * v.tier.glow), glow = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, reach);
+      const dark = 1 - daylight(sunHeight(v.vec)), power = v.tier.glow * (v.sure ? 1 : 0.35), reach = markerSize(v) * (1.6 + 3.4 * dark * power), glow = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, reach);
       glow.addColorStop(0, v.tier.color); glow.addColorStop(1, "transparent");
-      ctx.globalAlpha = v.fade * v.tier.glow * (0.3 + 0.6 * dark);
+      ctx.globalAlpha = v.fade * power * (0.3 + 0.6 * dark);
       disc(v, reach); ctx.fillStyle = glow; ctx.fill();
     }
     ctx.globalCompositeOperation = "source-over";
@@ -3700,14 +3785,41 @@ function drawMarkers() {
     if (!v.fade) continue;
     const size = markerSize(v);
     ctx.globalAlpha = v.fade * (THEME.night ? 0.45 + 0.55 * daylight(sunHeight(v.vec)) : 1); // 夜は光になじむよう、丸の縁取りを薄くする
-    disc(v, size + 1.5); ctx.fillStyle = THEME["mark-edge"]; ctx.fill();
+    if (v.sure) { disc(v, size + 1.5); ctx.fillStyle = THEME["mark-edge"]; ctx.fill(); }
     ctx.globalAlpha = v.fade;
-    disc(v, size); ctx.fillStyle = v.tier.color; ctx.fill();
-    if (v.tier.halo) { // いちばん近い開催だけの目印。sun は灯の芯、paper は印刷の二重丸
+    if (v.sure) { disc(v, size); ctx.fillStyle = v.tier.color; ctx.fill(); }
+    else { // 日程が未確認の会場は塗らず、細い輪だけにする。中は地図が透ける薄い色（後ろの丸と混ざらないように）
+      disc(v, size - 0.75); ctx.fillStyle = THEME["mark-void"]; ctx.fill();
+      ctx.strokeStyle = v.tier.color; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (v.tier.halo && v.sure) { // いちばん近い開催だけの目印。sun は灯の芯、paper は印刷の二重丸
       if (THEME.night) { disc(v, size * 0.5); ctx.fillStyle = THEME["mark-core"]; ctx.fill(); }
       else { disc(v, size + 4.5); ctx.strokeStyle = v.tier.color; ctx.lineWidth = 1.5; ctx.stroke(); }
     }
-    if (v === active) { disc(v, size + (v.tier.halo && !THEME.night ? 8 : 5)); ctx.strokeStyle = THEME["mark-active"]; ctx.lineWidth = 2; ctx.stroke(); }
+    if (v === active) { disc(v, size + (v.tier.halo && v.sure && !THEME.night ? 8 : 5)); ctx.strokeStyle = THEME["mark-active"]; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 同じ会場で2件以上ある時の件数。丸の横に小さく文字で添える（丸の件数を足すと、一文の件数になる。文字の無い丸は1件）。
+// 開催が近い会場から順に置き、ほかの丸や文字に重なる物は出さない。丸が3つ以上重なる所でも、どの丸の件数か分からないので出さない（どちらも寄ると出る）
+const COUNT_FONT = `600 12px ${getComputedStyle(document.body).fontFamily}`, COUNT_H = 14;
+function drawCounts() {
+  const seen = markers.filter(v => v.fade > 0.3), taken = seen.map(v => { const r = markerSize(v) + 1; return { v, l: v.x - r, r: v.x + r, t: v.y - r, b: v.y + r }; });
+  const crowded = v => seen.filter(o => o !== v && Math.hypot(o.x - v.x, o.y - v.y) < markerSize(o) + markerSize(v)).length > 1;
+  ctx.font = COUNT_FONT; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 3.5;
+  ctx.strokeStyle = THEME.space; ctx.fillStyle = THEME.ink;
+  for (let i = markers.length - 1; i >= 0; i--) {
+    const v = markers[i];
+    if (v.shown.length < 2 || v.fade < 0.6 || v.x < 0 || v.x > view.w || v.y < 0 || v.y > view.h || crowded(v)) continue;
+    const text = `${v.shown.length}件`, w = ctx.measureText(text).width, gap = markerSize(v) + (v === activeVenue() ? 10 : 6);
+    for (const [l, y] of [[v.x + gap, v.y], [v.x - gap - w, v.y], [v.x - w / 2, v.y - gap - COUNT_H / 2], [v.x - w / 2, v.y + gap + COUNT_H / 2]]) {
+      const box = { l, r: l + w, t: y - COUNT_H / 2, b: y + COUNT_H / 2 };
+      if (taken.some(o => o.v !== v && o.l < box.r && box.l < o.r && o.t < box.b && box.t < o.b)) continue;
+      taken.push(box);
+      ctx.globalAlpha = v.fade; ctx.strokeText(text, l, y); ctx.fillText(text, l, y);
+      break;
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -3737,11 +3849,14 @@ function draw() {
   ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, 2 * Math.PI); ctx.strokeStyle = THEME.ring; ctx.stroke(); // 地図の飾り枠（paper だけ色がある）
 
   drawMarkers();
+  drawCounts();
 }
 
 // ---- 動き ---------------------------------------------------------------
 // dt（秒）だけ進める。どの動きも経過時間で決まり、コマ数が違っても同じ所に着く
 function step(dt) {
+  // 初回の設定は、地球儀だけが見えている時間が LOOK_S 秒たまってから出す
+  if (lookLeft > 0 && !raised() && !drag && !pinch) { lookLeft -= dt; if (lookLeft <= 0) showSetup(true); }
   if (intro) { // だんだん遅くなって止まる
     intro.t = REDUCED.matches ? INTRO_S : Math.min(INTRO_S, intro.t + dt);
     const left = 1 - intro.t / INTRO_S;
@@ -3755,7 +3870,7 @@ function step(dt) {
     if (done && !pinch) zoomTo = null;
   }
   if (drag || pinch) return;
-  const goalY = selected || sheet ? view.openY : view.restY;
+  const goalY = raised() ? view.openY : view.restY;
   if (view.cy !== goalY && !zoomTo) {
     view.cy = REDUCED.matches || Math.abs(goalY - view.cy) < 0.3 ? goalY : view.cy + (goalY - view.cy) * (1 - Math.exp(-9 * dt));
     dirty = true;
@@ -3782,7 +3897,7 @@ function frame(now) {
 // ---- 操作 ---------------------------------------------------------------
 // 押した位置に近い会場を近い順に返す。丸が重なる所では、手前に見えている会場が先
 function venuesAt(x, y, radius) {
-  return markers.map((v, order) => ({ v, order, gap: Math.max(0, Math.hypot(v.x - x, v.y - y) - markerSize(v)) }))
+  return layers().map((v, order) => ({ v, order, gap: Math.max(0, Math.hypot(v.x - x, v.y - y) - markerSize(v)) }))
     .filter(h => h.v.fade > 0.3 && h.gap <= radius)
     .sort((a, b) => a.gap - b.gap || b.order - a.order).map(h => h.v);
 }
@@ -3896,24 +4011,33 @@ function countByCountry(events) {
   const list = [...n].sort((a, b) => b[1] - a[1]);
   return list.length > 2 ? `${list[0][0]}など${list.length}か国で${events.length}件` : list.map(([country, c]) => `${country}で${c}件`).join("・");
 }
-// 窓の中が0件の時の案内 [何もないこと, 次の開催]
+// 選んだジャンルの呼び方。絞っていなければ空
+const genreText = () => genre === "all" || genre.length === genreKeys.length ? "" : genre.length > 2 ? `選んだ${genre.length}ジャンル` : genre.map(key => genreInfo(key).label).join("・");
+// 窓の中が0件の時に案内する行事。次の開催日の物を全部、それが無ければ会期がいちばん後まで残る物
+function nextEvents() {
+  const left = upcoming(), next = left.find(ev => dayOf(ev) >= today && !beforeTonight(ev));
+  if (next) return left.filter(ev => dayOf(ev) === dayOf(next) && !beforeTonight(ev));
+  const end = left.map(lastDayOf).sort().at(-1);
+  return left.filter(ev => lastDayOf(ev) === end);
+}
+// 0件の時の案内 [何もないこと, 次の行事]
 function emptyNotice() {
-  const left = upcoming(), next = left.find(ev => dayOf(ev) >= today), what = genre === "all" ? "開催" : `${genreInfo(genre).label}の開催`;
+  const what = genreText() ? `${genreText()}の開催` : "開催", [ev] = guide;
   const none = span === "all" ? `登録されている${what}はありません。` : `${WINDOWS[span].name || WINDOWS[span].label}の${what}はありません。`;
-  const at = events => { const names = [...new Set(events.map(ev => ev.venueName))]; return names.length > 2 ? `${names[0]}ほか${names.length - 1}会場` : names.join("・"); };
-  if (next) return [none, `次の開催は${dateJa(dayOf(next))}（${at(left.filter(ev => dayOf(ev) === dayOf(next)))}）`];
-  if (!left.length) return [none, "この先の日程はまだ登録されていません"];
-  const end = left.map(lastDayOf).sort().at(-1); // 残りはすべて初日を過ぎた会期物。初日を「次の開催」とは言わず、会期の終わりを案内する
-  return [none, `会期が${dateJa(end)}までの日程があります（${at(left.filter(ev => lastDayOf(ev) === end))}）`];
+  if (!ev) return [none, "この先の日程はまだ登録されていません"];
+  const which = `${ev.title}（${ev.venueName}${isSure(ev) ? "" : "・日程は未確認"}）${guide.length > 1 ? `ほか${guide.length - 1}件` : ""}`;
+  // 初日を過ぎた会期物は「次」とは言わず、会期の終わりを案内する
+  return [none, dayOf(ev) >= today ? `次は${dateJa(dayOf(ev))}、${which}` : `会期が${dateJa(lastDayOf(ev))}までの日程があります。${which}`];
 }
 function showHeadline(events) {
   if (!events.length) {
-    const [none, next] = emptyNotice();
-    $("headline").replaceChildren(el("span", "when", none), el("span", "next", next));
+    const [none, next] = emptyNotice(), line = el(guide.length ? "button" : "span", "next", next);
+    if (guide.length) { line.type = "button"; line.addEventListener("click", () => openEvent(guide[0])); }
+    $("headline").replaceChildren(el("span", "when", none), line);
     return;
   }
-  const count = countByCountry(events);
-  $("headline").replaceChildren(el("span", "when", WINDOWS[span].when(range) + "、"), el("span", count.length > 8 ? "count long" : "count", count));
+  const count = countByCountry(events), lead = (WINDOWS[span].lead || WINDOWS[span].when)(range);
+  $("headline").replaceChildren(el("span", "when", ...(genreText() ? [el("span", "keep", lead + "の"), el("span", "keep", genreText() + "、")] : [lead + "、"])), el("span", count.length > 8 ? "count long" : "count", count));
   if (span === "future") $("headline").append(deadlineNote(events));
 }
 
@@ -3946,21 +4070,29 @@ const linksOf = ev => [["公式サイト", ev.officialUrl], ["Googleマップで
 
 function select(ev) {
   selected = ev; dirty = true;
+  if (linkedId() && (!ev || ev.id !== linkedId())) forgetLink(); // 別の行事へ移ったら、住所欄に前のリンクを残さない
   $("card").hidden = !ev;
   document.body.classList.toggle("has-card", !!ev);
-  for (const b of $("rows").querySelectorAll("button")) b.setAttribute("aria-current", b.ev === ev);
+  for (const b of $("rows").querySelectorAll("button")) {
+    b.setAttribute("aria-current", b.ev === ev);
+    if (b.ev === ev && b.closest("details")) b.closest("details").open = true; // 束の中の行事を選んだら、束を開いておく
+  }
   if (!ev) return;
   const g = genreInfo(ev.genre);
   $("c-genre").replaceChildren(icon(g), g.label);
   $("c-title").textContent = ev.title;
   $("c-stub").replaceChildren(monthJa(dayOf(ev)), el("b", "", String(+dayOf(ev).slice(8))), `（${DAYS[weekday(dayOf(ev))]}）`);
+  $("c-state").className = isSure(ev) ? "sure" : "";
+  $("c-sure").textContent = isSure(ev) ? "日程は確認済み" : "日程は未確認";
+  $("c-sure-note").textContent = !isSure(ev) ? "公式発表との照合がまだです" : ev.verifiedAt ? `${dateJa(ev.verifiedAt)}に公式発表と照合` : "公式発表と照合済み";
   $("c-deadline").hidden = !ev.bookingDeadline;
   $("c-deadline").className = ev.bookingDeadline ? deadlineClass(ev) : "deadline";
   $("c-deadline").textContent = ev.bookingDeadline ? `申込締切：${dateJa(deadlineDay(ev))}${deadlineState(ev)}` : "";
   $("c-time").replaceChildren(...venueTime(ev.startsAt).map(part => el("span", "keep", part)));
   $("c-period").hidden = lastDayOf(ev) <= dayOf(ev);
   $("c-period").textContent = $("c-period").hidden ? "" : `会期：${dateJa(dayOf(ev))}〜${dateJa(lastDayOf(ev))}`;
-  $("c-time-viewer").textContent = hasTime(ev.startsAt) ? "お使いの端末の時刻では " + viewerTime(ev.startsAt) : "";
+  const here = hasTime(ev.startsAt) ? viewerTime(ev.startsAt) : ""; // 端末の時刻が会場と同じなら、同じ日時を繰り返さない
+  $("c-time-viewer").textContent = here && here !== withWeekday(dayOf(ev)) + ev.startsAt.slice(11, 16) ? "お使いの端末の時刻では " + here : "";
   $("c-venue").textContent = ev.venueName;
   $("c-city").textContent = `${ev.city}（${ev.country}）`;
   $("c-proxy").hidden = !ev.proxy;
@@ -3975,26 +4107,109 @@ function select(ev) {
   }));
 }
 
-// 会場が画面の中央に来るよう地球儀を向ける。全体表示では真上まで傾けず、拡大中は画面から外れないよう真上まで向ける
-function flyTo(v) {
-  const limit = view.zoom > 1 ? 85 : 50;
+// 会場が画面の中央に来るよう地球儀を向ける。全体表示では真上まで傾けず、拡大中は画面から外れないよう真上まで向ける。zoom は着いた時の倍率
+function flyTo(v, zoom = view.zoom) {
+  const limit = zoom > 1 ? 85 : 50, r = view.base * zoom;
   spin = { lon: 0, lat: 0 }; zoomTo = null; intro = null;
   // 狭い画面で、背の高いカードが画面の中央（会場が来る所）まで届く時は、その分だけ会場を上に見せる。上げても届かないほど低い画面では何もしない
   const over = selected && view.w <= 600 ? view.openY + 16 - $("card").getBoundingClientRect().top : 0;
-  const lift = over > 0 && over < view.r / 2 ? Math.asin(over / view.r) / RAD : 0;
+  const lift = over > 0 && over < r / 2 ? Math.asin(over / r) / RAD : 0;
   fly = { lon: v.lon, lat: Math.max(-limit, Math.min(limit, v.lat - lift)) };
 }
+// 詳細カードを開いて、地球儀をその会場へ向ける
+function openEvent(ev) { select(ev); flyTo(venueOf.get(ev)); }
 
-function eventRow(ev) {
-  const day = dayOf(ev), sub = [hasTime(ev.startsAt) ? ev.startsAt.slice(11, 16) + " 現地時間" : "時刻未定"];
-  if (!sheet.venue) sub.push(ev.venueName);
-  if (isPast(ev)) sub.push(genreInfo(ev.genre).firstDay ? "初日を過ぎています" : "開催日を過ぎています"); // 初日しか分からない物は、終わったとは言わない
-  const b = el("button", isPast(ev) ? "past" : "", el("span", "date", withWeekday(day, `${+day.slice(5, 7)}/${+day.slice(8)}`)),
-    icon(genreInfo(ev.genre)), el("span", "", ev.title, ...(ev.bookingDeadline ? [el("span", deadlineClass(ev), `申込締切${dateJa(deadlineDay(ev))}${deadlineState(ev)}`)] : []), el("span", "sub", sub.join("・"))));
+// ---- 共有リンク -----------------------------------------------------------
+// 形は「このページの URL#e=<id>」。# の後ろは通信に乗らないので、file:// でも、オフラインの控えから開いた時でも同じに動く
+const linkOf = ev => `${location.href.split(/[?#]/)[0]}#e=${ev.id}`;
+const linkedId = () => (location.hash.match(/^#e=([\w-]+)/) || [])[1]; // 後ろに句点などが付いても読む
+function forgetLink() { try { history.replaceState(null, "", location.href.split("#")[0]); } catch {} }
+// リンクの行事を、今の窓とジャンルで見えない時は見える所まで広げてから開く（広げたジャンルは保存しない）
+function openLinked() {
+  const id = linkedId(), ev = ALL_EVENTS.find(ev => ev.id === id);
+  if (!id) return;
+  if (!ev) { forgetLink(); say("リンクの行事が見つかりませんでした。電波のある所で開き直すと出ることがあります"); return; }
+  setSheet(null); select(ev);
+  setFilter({ span: [span, ...Object.keys(WINDOWS)].find(key => fits(ev, key, WINDOWS[key].range(today, fridayNight))),
+              genre: ofGenre(ev) ? genre : genreKeys.filter(key => genre.includes(key) || key === ev.genre) });
+  const zoom = clampZoom(Math.max(view.zoom, LINK_ZOOM));
+  flyTo(venueOf.get(ev), zoom);
+  zoomTo = { zoom, x: view.cx, y: view.cy, ax: view.cx, ay: view.cy, rate: 4 }; // 向きと倍率を同時に動かす
+}
+// 共有文。日付・場所・日程の確かさを1文に入れる
+function shareText(ev) {
+  const day = d => (d.slice(0, 4) === today.slice(0, 4) ? "" : `${d.slice(0, 4)}年`) + withWeekday(d), from = dayOf(ev), to = lastDayOf(ev);
+  const time = hasTime(ev.startsAt) ? ev.startsAt.slice(11, 16) + (ev.startsAt.endsWith("+09:00") ? "" : " 現地時間") : "";
+  const place = ev.proxy && !PROXY_PLACE[ev.venueName] ? `${ev.city}（${ev.venueName}周辺）` : `${ev.venueName}（${ev.city}）`; // 駅などの代表点は会場そのものではない
+  const sure = isSure(ev) ? `日程は確認済み${ev.verifiedAt ? `・${dateJa(ev.verifiedAt)}に公式発表と照合` : ""}` : "日程は未確認";
+  const [verb, note] = isPast(ev) ? ["の日程です", `${sure}・${genreInfo(ev.genre).firstDay ? "初日" : "開催日"}を過ぎています`] : [isSure(ev) ? "があります" : "の予定です", sure];
+  return `${day(from)}${time}${to > from ? `〜${day(to)}` : ""}、${place}で「${ev.title}」${verb}（${note}）。`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {} // 使えない環境では、下の古い方法で写す
+  const box = el("textarea"); box.value = text; box.style.cssText = "position:fixed;top:0;opacity:0"; box.readOnly = true;
+  document.body.append(box); box.select();
+  let done = false; try { done = document.execCommand("copy"); } catch {}
+  box.remove(); return done;
+}
+async function shareEvent(ev) {
+  const text = shareText(ev), url = linkOf(ev);
+  if (navigator.share) {
+    try { await navigator.share({ title: ev.title, text, url }); return; }
+    catch (e) { if (e.name === "AbortError") return; } // 利用者が閉じた時は何もしない。ほかの失敗はコピーに回す
+  }
+  if (await copyText(`${text}\n${url}`)) say("共有文とリンクをコピーしました");
+  else prompt("この文をコピーして送れます", `${text} ${url}`);
+}
+$("share").addEventListener("click", () => selected && shareEvent(selected));
+let sayTimer = 0;
+function say(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => { $("toast").hidden = true; }, 4000);
+}
+
+// 日程の確かさの印。確かさが混ざる束では、それぞれの件数も書く
+function stateTags(events) {
+  const sure = events.filter(isSure).length, rest = events.length - sure;
+  return [["state sure", "確認済み", sure], ["state", "未確認", rest]].filter(([, , n]) => n).map(([cls, label, n]) => el("span", cls, sure && rest ? `${label}${n}件` : label));
+}
+const shortDate = day => withWeekday(day, `${+day.slice(5, 7)}/${+day.slice(8)}`);
+const pastNote = ev => genreInfo(ev.genre).firstDay ? "初日を過ぎています" : "開催日を過ぎています"; // 初日しか分からない物は、終わったとは言わない
+
+// 束ね：同じ会場・同じジャンルで、開催日が途切れずに続く物（同じ日の複数と、翌日まで）を1つにまとめる。
+// まとめるのは今の窓とジャンルに合う物だけ。events は日付順。返す束も、最初の日の順に並ぶ
+function bundlesOf(events) {
+  const out = [], open = new Map(); // 会場とジャンル → いちばん新しい束
+  for (const ev of events) {
+    const key = `${ev.lat},${ev.lon},${ev.genre}`, last = lastDayOf(ev);
+    let b = open.get(key);
+    if (!b || dayOf(ev) > addDays(b.to, 1)) { b = { from: dayOf(ev), to: last, events: [] }; open.set(key, b); out.push(b); }
+    b.events.push(ev);
+    if (last > b.to) b.to = last;
+  }
+  return out;
+}
+// 一覧の1行。2件以上の束は、押すと1件ずつに開く
+function bundleRow({ from, to, events }) {
+  const [ev] = events, past = events.filter(isPast).length;
+  if (events.length === 1) return eventRow(ev);
+  const facts = el("span", "sub", ...stateTags(events), ...(past ? [past === events.length ? pastNote(ev) : `うち${past}件は${pastNote(ev)}`] : []));
+  const head = el("summary", past === events.length ? "past" : "", el("span", "date", shortDate(from), ...(to > from ? [el("span", "until", "〜" + withWeekday(to, to.slice(0, 7) === from.slice(0, 7) ? String(+to.slice(8)) : `${+to.slice(5, 7)}/${+to.slice(8)}`))] : [])), icon(genreInfo(ev.genre)),
+    el("span", "", `${ev.venueName}の${genreInfo(ev.genre).label} ${events.length}件`, el("span", "sub", [...new Set(events.map(ev => ev.title))].join("・")), facts));
+  return el("li", "", el("details", "", head, el("ul", "", ...events.map(ev => eventRow(ev, true)))));
+}
+
+// inBundle は束の中の行。会場名は束の見出しにあるので繰り返さない
+function eventRow(ev, inBundle = false) {
+  const sub = [hasTime(ev.startsAt) ? ev.startsAt.slice(11, 16) + " 現地時間" : "時刻未定"];
+  if (!sheet.venue && !inBundle) sub.push(ev.venueName);
+  if (isPast(ev)) sub.push(pastNote(ev));
+  const b = el("button", isPast(ev) ? "past" : "", el("span", "date", shortDate(dayOf(ev))),
+    icon(genreInfo(ev.genre)), el("span", "", ev.title, ...(ev.bookingDeadline ? [el("span", deadlineClass(ev), `申込締切${dateJa(deadlineDay(ev))}${deadlineState(ev)}`)] : []), el("span", "sub", ...stateTags([ev]), sub.join("・"))));
   b.type = "button"; b.ev = ev;
   b.setAttribute("aria-current", ev === selected);
   b.addEventListener("click", () => {
-    select(ev); flyTo(venueOf.get(ev));
+    openEvent(ev);
     if (NARROW.matches) $("back").focus({ preventScroll: true });
   });
   return el("li", "", b);
@@ -4011,7 +4226,7 @@ function setSheet(next) {
   $("sheet").classList.toggle("venue", !!v);
   $("sheet-title").textContent = v ? v.name : WINDOWS[span].title || `${WINDOWS[span].label}のイベント`;
   const sub = [v ? `${v.city}（${v.country}）` : WINDOWS[span].when(range)];
-  if (!v && genre !== "all") sub.push(genreInfo(genre).label);
+  if (!v && genreText()) sub.push(genreText());
   sub.push(`${events.length}件`);
   const asOf = [...new Set(events.map(ev => ev.fetchedAt))];
   if (asOf.length === 1) sub.push(`${dateJa(asOf[0])}時点の日程`);
@@ -4030,17 +4245,21 @@ function setSheet(next) {
   const out = [], due = span === "future" ? openDeadlines(events) : [];
   let month = "", ul;
   // 先の予定では、締切がある物を締切の近い順に先頭へも出す（下の日付順にもそのまま残る）
-  if (due.length) out.push(el("h3", "due", `申込締切が近い順（${due.length}件）`), el("ul", "", ...due.map(eventRow)));
-  for (const ev of events) {
-    if (dayOf(ev).slice(0, 7) !== month) {
-      month = dayOf(ev).slice(0, 7); ul = el("ul");
+  if (due.length) out.push(el("h3", "due", `申込締切が近い順（${due.length}件）`), el("ul", "", ...due.map(ev => eventRow(ev))));
+  // 会場の一覧は、灯で束ねた物を開いた所なので、1件ずつ全部並べる。全体の一覧は束ねて並べる
+  for (const b of v ? events.map(ev => ({ from: dayOf(ev), to: lastDayOf(ev), events: [ev] })) : bundlesOf(events)) {
+    if (b.from.slice(0, 7) !== month) {
+      month = b.from.slice(0, 7); ul = el("ul");
       out.push(el("h3", "", `${month.slice(0, 4)}年${monthJa(month)}`), ul);
     }
-    ul.append(eventRow(ev));
+    ul.append(bundleRow(b));
   }
-  $("rows").replaceChildren(...(out.length ? out : [el("p", "", emptyNotice().join(""))]));
+  // 0件の時は、案内と、案内した行事を押せる形で出す
+  if (!out.length) out.push(el("p", "", emptyNotice().join("")), ...(guide.length ? [el("h3", "", "代わりに見られる行事"), el("ul", "", ...bundlesOf(guide).map(bundleRow))] : []));
+  $("rows").replaceChildren(...out);
   // 過ぎた日程が先に並ぶ時は、次の開催まで送っておく（上へ戻せば見られる）
-  const first = $("rows").querySelector("button:not(.past)"), past = $("rows").querySelector("button.past");
+  const items = [...$("rows").querySelectorAll("li > button, summary")].filter(e => e.tagName === "SUMMARY" || !e.closest("details"));
+  const first = items.find(e => !e.classList.contains("past")), past = items.some(e => e.classList.contains("past"));
   $("rows").scrollTop = 0;
   if (first && past) $("rows").scrollTop = first.getBoundingClientRect().top - $("rows").getBoundingClientRect().top - $("rows").querySelector("h3").offsetHeight;
 }
@@ -4078,7 +4297,8 @@ $("list-toggle").addEventListener("click", () => {
 });
 addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (selected && sheet) backToSheet(); else dismiss();
+  if (setup && !selected && !sheet) finishSetup();
+  else if (selected && sheet) backToSheet(); else dismiss();
 });
 
 // ---- 見た目の切り替え ------------------------------------------------------
@@ -4097,18 +4317,25 @@ choices($("themes"), Object.entries(THEMES), name => {
 // ---- 絞り込み（時間窓とジャンル） ---------------------------------------------
 // 窓・ジャンル・今日の日付のどれかが変わったら呼ぶ。一文、丸、一覧、カードをまとめて合わせる
 function refresh() {
-  range = WINDOWS[span].range(today);
+  range = WINDOWS[span].range(today, fridayNight);
+  const events = SORTED_EVENTS.filter(shown);
+  guide = events.length ? [] : nextEvents();
+  const lit = new Set(events.length ? events : guide); // 0件の時も地球儀を真っ暗にせず、案内する行事を灯す
   for (const v of venues) {
-    v.shown = v.events.filter(shown);
+    v.shown = v.events.filter(ev => lit.has(ev));
     v.next = v.shown.find(ev => !isPast(ev)) || null;
     v.tier = v.next ? TIERS.find(t => daysFrom(today, dayOf(v.next)) <= t.days) : PAST_TIER;
+    // 丸の大きさを決めたのと同じ日（過ぎた物だけなら最後の日）の行事が、全部確認済みの時だけ塗る。1件でも未確認なら輪だけにする
+    const day = v.shown.length ? dayOf(v.next || v.shown.at(-1)) : "";
+    v.sure = v.shown.every(ev => dayOf(ev) !== day || isSure(ev));
   }
   const order = v => v.next ? dayOf(v.next) : "9999";
-  markers = venues.filter(v => v.shown.length).sort((a, b) => order(b).localeCompare(order(a)) || a.shown.length - b.shown.length);
-  showHeadline(SORTED_EVENTS.filter(shown));
+  markers = venues.filter(v => v.shown.length).sort((a, b) => order(b).localeCompare(order(a)) || a.sure - b.sure || a.shown.length - b.shown.length);
+  showHeadline(events);
   for (const b of $("windows").children) b.setAttribute("aria-pressed", b.value === span);
-  for (const b of $("chips").children) b.setAttribute("aria-pressed", b.value === genre);
-  if (selected && !shown(selected)) select(null);
+  for (const b of [...$("chips").children, ...$("setup-genres").children]) b.setAttribute("aria-pressed", b.value === "all" ? genre === "all" : genre !== "all" && genre.includes(b.value));
+  $("setup-done").textContent = genre === "all" ? "スキップ（全部見る）" : `この${genre.length}つで見る`;
+  if (selected && !lit.has(selected)) select(null);
   if (sheet) setSheet(sheet.venue && !sheet.venue.shown.length ? null : sheet);
   dirty = true;
 }
@@ -4118,7 +4345,8 @@ function setFilter(next) {
   // 目立つ会場がどれも画面に無ければ、いちばん近い開催の会場を見せる
   updateMatrix(); drawMarkers(); dirty = true;
   const visible = v => v.fade > 0.5 && v.x > 0 && v.x < view.w && v.y > 0 && v.y < view.h;
-  if (markers.length && !markers.some(visible)) flyTo(markers.at(-1));
+  if (guide.length) flyTo(venueOf.get(guide[0])); // 0件の時は、案内した行事の会場へ向ける
+  else if (markers.length && !markers.some(visible)) flyTo(markers.at(-1));
 }
 function choices(box, list, apply) {
   box.append(...list.map(([value, ...label]) => {
@@ -4129,18 +4357,41 @@ function choices(box, list, apply) {
   }));
 }
 choices($("windows"), Object.entries(WINDOWS).map(([key, w]) => [key, w.label]), value => setFilter({ span: value }));
-// ジャンルのチップは、データに2種類以上のジャンルが入った時だけ出す
-const genreKeys = [...new Set([...Object.keys(GENRES), ...ALL_EVENTS.map(ev => ev.genre)])].filter(key => ALL_EVENTS.some(ev => ev.genre === key));
+// ジャンルの好み。上のチップと初回の設定は、同じ genre を変えて、端末内の同じ1か所に保存する。
+// 保存する値は "all" か、選んだジャンルをカンマでつないだ物。値があれば初回の設定は済んだとみなす（済んだ印を別に持たない）
+const GENRE_KEY = "event-globe:genre";
+function saveGenre() {
+  lookLeft = 0;
+  try { localStorage.setItem(GENRE_KEY, genre === "all" || genre.length === genreKeys.length ? "all" : genre.join()); } catch {} // 全部選んだ時は、後から増えるジャンルも見えるように "all" で残す
+}
+// 押すたびに付け外しする。「すべて」か、最後の1つを外した時は絞り込みなしに戻る
+function pickGenre(key) {
+  const now = genre === "all" ? [] : genre, next = key === "all" ? [] : genreKeys.filter(k => now.includes(k) !== (k === key));
+  setFilter({ genre: next.length ? next : "all" });
+  saveGenre();
+}
+function showSetup(open) { setup = open; $("setup").hidden = !open; dirty = true; }
+function finishSetup() { saveGenre(); showSetup(false); }
+// ジャンルを選ぶ所は、データに2種類以上のジャンルが入った時だけ出す
 if (genreKeys.length > 1) {
-  choices($("chips"), [["all", "すべて"], ...genreKeys.map(key => [key, icon(genreInfo(key)), genreInfo(key).label])], value => setFilter({ genre: value }));
+  const list = genreKeys.map(key => [key, genreInfo(key).label]), buttons = () => list.map(([key, label]) => [key, icon(genreInfo(key)), label]);
+  choices($("chips"), [["all", "すべて"], ...buttons()], pickGenre);
+  choices($("setup-genres"), buttons(), pickGenre);
   $("chips").hidden = false;
+  $("setup-done").addEventListener("click", () => { finishSetup(); $("chips").firstChild.focus({ preventScroll: true }); });
+  try { // 読めない環境では保存もできず、開くたびに聞くことになるので、設定は出さない
+    const saved = localStorage.getItem(GENRE_KEY), keys = genreKeys.filter(key => (saved || "").split(",").includes(key));
+    if (keys.length) genre = keys;
+    if (saved === null) lookLeft = LOOK_S;
+  } catch {}
 }
 
-// 開いたままでも太陽を今の時刻に合わせ、日付が変わったら今週末・今月を計算し直す
+// 開いたままでも太陽を今の時刻に合わせ、日付が変わった時と金曜の夜に入った時は、今週末・今月を計算し直す
 function checkClock() {
   sun = sunVec(Date.now()); dirty = true;
-  if (localToday() === today) return;
-  today = localToday(); refresh();
+  if (localToday() === today && isFridayNight() === fridayNight) return;
+  today = localToday(); fridayNight = isFridayNight(); refresh();
+  if (guide.length && !raised()) flyTo(venueOf.get(guide[0]));
 }
 document.addEventListener("visibilitychange", checkClock);
 setInterval(checkClock, 60000);
@@ -4154,7 +4405,11 @@ applyTheme(document.documentElement.dataset.theme);
   view.lat = v.lat * 0.6;
   intro = { t: 0, lon: v.lon };
   step(0);
+  $("chips").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); // 前回選んだチップが横に隠れないように
+  openLinked();
+  if (selected) view.cy = view.openY;
 }
+addEventListener("hashchange", openLinked); // 開いている画面にリンクを貼った時
 requestAnimationFrame(frame);
 
 // オフラインでも開けるように、アプリの殻を控える（sw.js）。ファイルを直接開いた時は何もしない
