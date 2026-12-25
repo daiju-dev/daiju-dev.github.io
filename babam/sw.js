@@ -1,5 +1,6 @@
 // オフラインでも画面が開くように、アプリの殻（下の FILES）だけを端末に控えておく Service Worker。
 // 扱うのは自分のサイトの FILES だけで、ほかの通信には手を出さない。
+// index.html の計測（MEASURE_CODE が入っている時だけ、出口リンクを押した瞬間に外へ送る区分）も、ここは素通りする。控えにも残さない。
 //
 // 更新の届き方：
 //   つながっている時は、控えではなく必ず配信元の最新を出し、控えも差し替える。
@@ -8,8 +9,8 @@
 "use strict";
 
 // この2行は tools/build_pwa.mjs が書く（手で直さない）
-const VERSION = "pages-svg-5";
-const FILES = ["./","icons/icon-any.svg","icons/icon-maskable.svg","icons/apple-touch-icon.svg","manifest.json"];
+const VERSION = "f3463ccfb04b";
+const FILES = ["./","manifest.json"];
 
 const HOME = new URL("./", self.location).href;
 const PREFIX = `event-globe ${HOME} `; // 控えの名前。同じドメインに別の物を置いても混ざらないよう、置き場所を含める
