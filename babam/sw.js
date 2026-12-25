@@ -8,7 +8,7 @@
 "use strict";
 
 // この2行は tools/build_pwa.mjs が書く（手で直さない）
-const VERSION = "pages-svg-4";
+const VERSION = "pages-svg-5";
 const FILES = ["./","icons/icon-any.svg","icons/icon-maskable.svg","icons/apple-touch-icon.svg","manifest.json"];
 
 const HOME = new URL("./", self.location).href;
