@@ -3590,7 +3590,7 @@ function decodeRing(word, scale) {
   let x = 0, y = 0;
   for (let i = 0; i < n; i++) {
     lon[i] = (x += nums[2 * i]) / scale; lat[i] = (y += nums[2 * i + 1]) / scale;
-    vec.set(toVec(lon[i], lat[i]), i * 3);
+    const a = lon[i] * RAD, b = lat[i] * RAD, c = Math.cos(b); vec[i * 3] = c * Math.cos(a); vec[i * 3 + 1] = c * Math.sin(a); vec[i * 3 + 2] = Math.sin(b);
   }
   return ringOf(vec, lon, lat);
 }
@@ -3601,7 +3601,27 @@ function ringOf(vec, lon, lat) {
   for (let i = 0; i < n * 3; i += 3) { sx += vec[i]; sy += vec[i + 1]; sz += vec[i + 2]; }
   const len = Math.hypot(sx, sy, sz) || 1, mid = [sx / len, sy / len, sz / len];
   for (let i = 0; i < n * 3; i += 3) cos = Math.min(cos, mid[0] * vec[i] + mid[1] * vec[i + 1] + mid[2] * vec[i + 2]);
-  return { n, vec, lon, lat, mid, spread: Math.acos(Math.max(-1, cos)) };
+  return { n, vec, lon, lat, mid, spread: Math.acos(Math.max(-1, cos)), ...weigh(vec, n) };
+}
+// 点ごとに、その点を省いた時の輪郭のずれ（地球の半径を1とした長さ。Douglas-Peucker 法）を控える。size は輪の大きさ。下の thin が使う
+function weigh(vec, n) {
+  const weight = new Float32Array(n).fill(9), todo = [0, n - 1, 9];
+  let size = 0;
+  while (todo.length) {
+    const cap = todo.pop(), to = todo.pop(), from = todo.pop();
+    if (to - from < 2) continue;
+    const a = from * 3, b = to * 3, ax = vec[a], ay = vec[a + 1], az = vec[a + 2], dx = vec[b] - ax, dy = vec[b + 1] - ay, dz = vec[b + 2] - az, len = dx * dx + dy * dy + dz * dz;
+    let most = -1, at = from + 1;
+    for (let i = from + 1, k = i * 3; i < to; i++, k += 3) {
+      const px = vec[k] - ax, py = vec[k + 1] - ay, pz = vec[k + 2] - az, t = len ? Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / len)) : 0;
+      const ex = px - t * dx, ey = py - t * dy, ez = pz - t * dz, far = ex * ex + ey * ey + ez * ez;
+      if (far > most) { most = far; at = i; }
+    }
+    weight[at] = Math.min(cap, Math.sqrt(most)); // 親の点より目立つことは無い（粗くした時に、親だけが抜けて形が崩れないように）
+    size = Math.max(size, weight[at]);
+    todo.push(from, at, weight[at], at, to, weight[at]);
+  }
+  return { weight, size };
 }
 const land = Object.fromEntries(Object.entries(LAND).map(([name, l]) => [name, l.rings.trim().split("\n").map(word => decodeRing(word, l.scale))]));
 const LAND_LEVELS = { far: land.far, near: [...land.world, ...land.fine] };
@@ -3712,6 +3732,8 @@ for (const [name] of LIGHTS) for (const part of ["sea", "land"]) THEME[`${part}-
 for (const name of ["navy", "mark"]) THEME[name] = cssColor(name);
 const MOST = Math.max(...Object.values(LAND_LEVELS).map(rings => rings.reduce((sum, ring) => sum + ring.n, 0)));
 const sx = new Float32Array(MOST), sy = new Float32Array(MOST), back = new Uint8Array(MOST), out = new Uint8Array(MOST); // 点の画面上の位置・裏側か・画面のどちら側の外か。毎コマ使い回す
+// 地図が見えている所だけを描く。下は、行事ごとに面の高さが少し変わる分（40px まで。下の resize）の余りを取る
+const pane = () => ({ left: view.x, right: view.w, bottom: Math.min(view.h, view.y + view.height + 48) });
 
 // 地平線の上の点。angle は画面から見た軸のまわりの角度
 function rimPoint(angle) {
@@ -3725,18 +3747,20 @@ function setRimAxes() { // 軸に直交する2方向
 function traceRim(path) { for (let i = 0; i < 120; i++) { const [x, y] = rimPoint(i / 120 * 2 * Math.PI); if (i) path.lineTo(x, y); else path.moveTo(x, y); } path.closePath(); }
 const rimAngle = (v, i) => Math.atan2(v[i] * cam.a2[0] + v[i + 1] * cam.a2[1] + v[i + 2] * cam.a2[2], v[i] * cam.a1[0] + v[i + 1] * cam.a1[1] + v[i + 2] * cam.a1[2]);
 
+// 画面に入る輪だけを選ぶ。reach は、画面に入る範囲の角半径
+function ringsInPane(rings) {
+  const { axis, R } = cam, { left, right, bottom } = pane(), corner = [[left, 0], [right, 0], [left, bottom], [right, bottom]].map(([x, y]) => pickSurface(x, y));
+  const reach = corner.every(Boolean) ? Math.max(...corner.map(v => Math.acos(clamp(dot(v, axis), -1, 1)))) : Math.acos(1 / R);
+  return rings.filter(ring => Math.acos(clamp(dot(ring.mid, axis), -1, 1)) - ring.spread <= reach);
+}
 // リングを塗りの輪郭にする（偶奇で塗る。湖は陸の中の穴になる）。裏側の点は地平線へ押し出して、見えている分だけを塗る。
 // カメラの真裏の点がリングの中にある時は、押し出した輪郭の内外が入れ替わるので、地平線の輪を1つ足して戻す
-function traceRings(rings, path, holds) {
-  const { C, E, U, D, F, u0, d0, cx, cy, axis, R, rim } = cam, { w, h } = view;
-  const sight = Math.acos(1 / R), corner = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => pickSurface(x, y));
-  const reach = corner.every(Boolean) ? Math.max(...corner.map(v => Math.acos(clamp(dot(v, axis), -1, 1)))) : sight; // 画面に入る範囲の角半径
-  let at = 0;
+function traceRings(rings, path, holds, skip = .7) {
+  const { C, E, U, D, F, u0, d0, cx, cy, axis, R, rim } = cam, { left, right, bottom } = pane();
   for (const ring of rings) {
-    if (Math.acos(clamp(dot(ring.mid, axis), -1, 1)) - ring.spread > reach) continue;
-    const { n, vec } = ring, end = at + n;
-    let unseen = true;
-    for (let i = at, k = 0; i < end; i++, k += 3) {
+    const { n, vec } = ring;
+    let unseen = true, side = 15;
+    for (let i = 0, k = 0; i < n; i++, k += 3) {
       let a = vec[k], b = vec[k + 1], c = vec[k + 2];
       const far = a * C[0] + b * C[1] + c * C[2] < 1;
       if (far) { // 地平線へ押し出す
@@ -3747,57 +3771,147 @@ function traceRings(rings, path, holds) {
       } else unseen = false;
       const z = F / (a * D[0] + b * D[1] + c * D[2] + d0), x = cx + (a * E[0] + b * E[1] + c * E[2]) * z, y = cy - (a * U[0] + b * U[1] + c * U[2] - u0) * z;
       sx[i] = x; sy[i] = y; back[i] = far ? 1 : 0;
-      out[i] = (x < -9 ? 1 : 0) | (x > w + 9 ? 2 : 0) | (y < -9 ? 4 : 0) | (y > h + 9 ? 8 : 0);
+      side &= out[i] = (x < left - 9 ? 1 : 0) | (x > right + 9 ? 2 : 0) | (y < -9 ? 4 : 0) | (y > bottom + 9 ? 8 : 0);
     }
     const inside = holds(ring);
     if (unseen && ring.lon) continue; // 陸は、全部が裏側なら描く物が無い（明るさの範囲は、境目が全部裏側でも、見えている側をすっぽり覆うことがある）
-    let ex = sx[at], ey = sy[at], ec = out[at]; // 最後に置いた点
+    if (side && !inside) continue; // 全部が画面の同じ側の外
+    let ex = sx[0], ey = sy[0], ec = out[0]; // 最後に置いた点
     path.moveTo(ex, ey);
-    for (let i = at + 1; i < end; i++) {
+    for (let i = 1; i < n; i++) {
       const x = sx[i], y = sy[i];
       if (back[i] && back[i - 1] && Math.abs(x - sx[i - 1]) + Math.abs(y - sy[i - 1]) > 12) { // 裏側が続く間は、弦で地球を横切らないよう地平線に沿わせる
-        const k = (i - at) * 3, from = rimAngle(vec, k - 3), gap = ((rimAngle(vec, k) - from) / Math.PI + 3) % 2 - 1, steps = Math.ceil(Math.abs(gap) * Math.PI / .06);
+        const k = i * 3, from = rimAngle(vec, k - 3), gap = ((rimAngle(vec, k) - from) / Math.PI + 3) % 2 - 1, steps = Math.ceil(Math.abs(gap) * Math.PI / .06);
         for (let s = 1; s < steps; s++) path.lineTo(...rimPoint(from + gap * Math.PI * s / steps));
         ex = Infinity; ec = 0; // この点は必ず置く
       }
       // 画面の同じ側の外に続く点と、前の点からほとんど動かない点は、省いても見える形が変わらない
-      if (i < end - 1 && ((ec & out[i] & out[i + 1]) || Math.abs(x - ex) + Math.abs(y - ey) < .7)) continue;
+      if (i < n - 1 && ((ec & out[i] & out[i + 1]) || Math.abs(x - ex) + Math.abs(y - ey) < skip)) continue;
       path.lineTo(x, y); ex = x; ey = y; ec = out[i];
     }
     if (inside) traceRim(path);
   }
 }
-// カメラの真裏の点が、陸のリングの中にあるか
-function holdsBack({ lon, lat, n, mid, spread }) {
-  const v = cam.axis.map(a => -a);
+// 地球の中心から見た向き v が、陸のリングの中にあるか
+function inRing({ lon, lat, n, mid, spread }, v) {
   if (Math.acos(clamp(dot(mid, v), -1, 1)) > spread + .001) return false;
   const x = Math.atan2(v[1], v[0]) / RAD, y = Math.asin(clamp(v[2], -1, 1)) / RAD;
   let inside = false;
   for (let i = 1; i < n; i++) if ((lat[i - 1] > y) !== (lat[i] > y) && lon[i - 1] + (y - lat[i - 1]) / (lat[i] - lat[i - 1]) * (lon[i] - lon[i - 1]) > x) inside = !inside;
   return inside;
 }
-// 太陽の高さが below 度より低い範囲（太陽の真裏を中心にした丸い範囲）
-function shadeRing(below) {
-  const n = 181, vec = new Float32Array(n * 3), s = Math.sin(below * RAD), c = Math.cos(below * RAD), a = Math.abs(sun[2]) < .9 ? [0, 0, 1] : [1, 0, 0];
-  let p = cross(sun, a); const len = Math.hypot(...p); p = p.map(v => v / len); const q = cross(sun, p);
-  for (let i = 0; i < n; i++) { const t = i / (n - 1) * 2 * Math.PI, x = Math.cos(t) * c, y = Math.sin(t) * c; for (let k = 0; k < 3; k++) vec[i * 3 + k] = sun[k] * s + p[k] * x + q[k] * y; }
-  return { n, vec, mid: sun.map(v => -v), spread: Math.PI };
+
+// ---- 地図を軽く塗る --------------------------------------------------------
+// 重いのは、明るさの段の形で切り抜き（clip）ながら、陸の輪郭を塗ること（計測は docs/動作の重さ_計測_20261225.md）。
+// だから切り抜きは使わない。陸の輪を明るさの境目で先に切っておき、段ごとに、その段の海と陸をそのまま塗る。
+// 輪郭は、いまの倍率で見分けの付かない点を省く。画面に見えていない段は塗らない
+
+// 省いてよいずれ least（地球の半径を1とした長さ）に満たない点を除いた輪郭。least は √2 倍きざみに丸めて使い回す。
+// 小さい島は、動かした時にまたたかないよう、least の3分の1までは大まかな形で残す
+const thinned = {};
+function thin(name, least) {
+  const step = Math.floor(Math.log2(least) * 2), key = name + step;
+  if (!thinned[key]) {
+    const fine = 2 ** (step / 2), rings = LAND_LEVELS[name].filter(ring => ring.size >= fine / 3).map(ring => {
+      const { weight } = ring, need = Math.min(fine, ring.size / 3); let n = 0; for (let i = 0; i < ring.n; i++) if (weight[i] >= need) n++;
+      if (n === ring.n) return ring;
+      const vec = new Float32Array(n * 3), lon = new Float32Array(n), lat = new Float32Array(n);
+      for (let i = 0, k = 0; i < ring.n; i++) if (weight[i] >= need) { vec[k * 3] = ring.vec[i * 3]; vec[k * 3 + 1] = ring.vec[i * 3 + 1]; vec[k * 3 + 2] = ring.vec[i * 3 + 2]; lon[k] = ring.lon[i]; lat[k++] = ring.lat[i]; }
+      return { n, vec, lon, lat, mid: ring.mid, spread: ring.spread };
+    });
+    thinned[key] = { rings, fine };
+  }
+  return thinned[key];
 }
 
-function draw() {
+// 太陽の高さが below 度になる線。地球の上では、太陽を中心にした丸になる。turn は線を折れ線にする時のきざみ
+function sunLine(below, fine) {
+  const h = Math.sin(below * RAD), r = Math.cos(below * RAD), count = Math.ceil(2 * Math.PI / Math.min(.035, Math.sqrt(8 * fine))), turn = 2 * Math.PI / count;
+  let p = cross(sun, Math.abs(sun[2]) < .9 ? [0, 0, 1] : [1, 0, 0]); const len = Math.hypot(...p); p = p.map(v => v / len);
+  const q = cross(sun, p), vec = new Float32Array((count + 1) * 3);
+  for (let i = 0; i <= count; i++) { const a = i % count * turn, x = Math.cos(a) * r, y = Math.sin(a) * r; for (let k = 0; k < 3; k++) vec[i * 3 + k] = sun[k] * h + p[k] * x + q[k] * y; }
+  return { h, away: Math.acos(h), p, q, turn, ring: { n: count + 1, vec, mid: sun.map(v => -v), spread: Math.PI } }; // ring は、線より暗い側を囲む輪
+}
+// 陸の輪を線で切る。side が -1 なら暗い側、1 なら明るい側を残す。外へ出てから戻るまでの間は、線の上をたどる
+const over = new Float32Array(MOST), cutTo = new Float32Array(MOST * 6);
+function cutRing(ring, { h, away, p, q, turn, ring: line }, side) {
+  const { vec, n } = ring, room = side * (away - Math.acos(clamp(dot(ring.mid, sun), -1, 1)));
+  if (room >= ring.spread) return ring;
+  if (room <= -ring.spread) return null;
+  const last = n - 1, count = line.n - 1, [ux, uy, uz] = sun; // 輪は最初と最後が同じ点
+  let first = -1, whole = true, end = 0;
+  for (let i = 0, k = 0; i < last; i++, k += 3) { over[i] = side * (vec[k] * ux + vec[k + 1] * uy + vec[k + 2] * uz - h); if (over[i] < 0) whole = false; else if (first < 0) first = i; }
+  if (whole) return ring;
+  if (first < 0) return null;
+  const put = (x, y, z) => { cutTo[end++] = x; cutTo[end++] = y; cutTo[end++] = z; };
+  const pole = sun.map(v => -side * v); // 捨てる側の真ん中。ここが陸の中なら、線をもう1周して内と外を合わせる（暗い側だけにした陸の中に、太陽の真下は無い）
+  let more = !(ring.from && side < 0) && inRing(ring.from || ring, pole) ? 1 : 0, from = 0, laps = 0, px = 0, py = 0, pz = 0, pq = 0;
+  // 外にいる間の点 (x, y, z)。角度が +π と -π の境目をまたいだ回数だけを数える（点ごとに角度を出すと重い）
+  const pass = (x, y, z) => {
+    const now = x * q[0] + y * q[1] + z * q[2];
+    if (now < 0 !== pq < 0) { const t = pq / (pq - now), a = px * p[0] + py * p[1] + pz * p[2], b = x * p[0] + y * p[1] + z * p[2]; if (a + (b - a) * t < 0) laps += now < 0 ? 1 : -1; }
+    px = x; py = y; pz = z; pq = now;
+  };
+  for (let j = 0, i = first; j < last; j++) {
+    const next = i + 1 === last ? 0 : i + 1, a = i * 3, b = next * 3, here = over[i] >= 0, there = over[next] >= 0;
+    if (here) put(vec[a], vec[a + 1], vec[a + 2]);
+    if (here !== there) {
+      const t = over[i] / (over[i] - over[next]), x = vec[a] + (vec[b] - vec[a]) * t, y = vec[a + 1] + (vec[b + 1] - vec[a + 1]) * t, z = vec[a + 2] + (vec[b + 2] - vec[a + 2]) * t;
+      const angle = Math.atan2(x * q[0] + y * q[1] + z * q[2], x * p[0] + y * p[1] + z * p[2]);
+      if (here) { from = angle; laps = more; more = 0; px = x; py = y; pz = z; pq = x * q[0] + y * q[1] + z * q[2]; }
+      else {
+        pass(x, y, z);
+        const to = angle + laps * 2 * Math.PI, way = Math.sign(to - from);
+        for (let g = way > 0 ? Math.floor(from / turn) + 1 : Math.ceil(from / turn) - 1; way * (to - g * turn) > 0; g += way) { const k = ((g % count) + count) % count * 3; put(line.vec[k], line.vec[k + 1], line.vec[k + 2]); }
+      }
+      put(x, y, z);
+    }
+    if (!there) pass(vec[b], vec[b + 1], vec[b + 2]);
+    i = next;
+  }
+  put(cutTo[0], cutTo[1], cutTo[2]);
+  return { n: end / 3, vec: cutTo.slice(0, end), lon: ring.lon, mid: ring.mid, spread: ring.spread, from: ring.from || ring };
+}
+// 段ごとに切った陸のうち、画面に入る物。太陽と輪郭が変わらない間（地図を回している間など）は使い回す
+let cuts = {};
+function cutLand({ rings, fine }, first) {
+  if (cuts.sun === sun && cuts.rings === rings && cuts.first === first) return;
+  const lines = down => LIGHTS.map(([, below], i) => i && sunLine(below - down, fine));
+  cuts = { sun, rings, first, lines: lines(0), next: lines(20 * fine / RAD), dark: LIGHTS.map(() => new Map()), band: LIGHTS.map(() => new Map()) };
+}
+const kept = (map, ring, make) => { let v = map.get(ring); if (v === undefined) map.set(ring, v = make()); return v; };
+// ring のうち、段 i の線より暗い側。first はいちばん明るい段で、切らずに全部を使う。1つ明るい段の結果から切ると、点が減っていて速い
+const darkSide = (ring, i, first) => i === first ? ring : kept(cuts.dark[i], ring, () => { const land = darkSide(ring, i - 1, first); return land && cutRing(land, cuts.lines[i], -1); });
+// 段 i の陸。次の段との境目は、少し重ねて塗る（次の段の海が上から隠す）。境目にすき間の線が出ないように
+const landIn = (near, i, first, last) => near.map(ring => { const land = darkSide(ring, i, first); return land && i < last ? kept(cuts.band[i], ring, () => cutRing(land, cuts.next[i + 1], 1)) : land; }).filter(Boolean);
+// 画面に見えている、いちばん明るい段と暗い段
+function lightsSeen() {
+  const { left, right, bottom } = pane(), { axis, R, rim, a1, a2 } = cam, inPane = ([x, y]) => x > left && x < right && y > 0 && y < bottom;
+  let lo = 1, hi = -1, gap = 0, last = null, sky = false;
+  const look = v => { if (!v) { sky = true; last = null; return; } const h = dot(v, sun); if (h < lo) lo = h; if (h > hi) hi = h; if (last !== null) gap = Math.max(gap, Math.abs(h - last)); last = h; };
+  for (let i = 0; i <= 24; i++) { const k = i % 6 / 6, w = right - left; look(pickSurface(...[[left + w * k, 0], [right, bottom * k], [right - w * k, bottom], [left, bottom * (1 - k)]][(i / 6 | 0) % 4])); }
+  if (sky) for (let i = 0; i <= 60; i++) { const a = i / 30 * Math.PI, x = Math.cos(a) * rim, y = Math.sin(a) * rim, v = axis.map((n, j) => n / R + a1[j] * x + a2[j] * y); if (inPane(project(v))) look(v); else last = null; }
+  for (const v of [sun, sun.map(n => -n)]) if (facing(v) > 0 && inPane(project(v))) { last = null; look(v); }
+  const from = h => LIGHTS.findLastIndex(([, below], i) => !i || h < Math.sin(below * RAD)); // 調べた点の間の分（gap）だけ、広めに取る
+  return [from(hi + gap), from(lo - gap)];
+}
+
+const FINE = .25, ROUGH = 1.2; // 省いてよい輪郭のずれ（px）。動いている間は粗くてよく、止まったら細かく描き直す
+function draw(blur = FINE) {
   setRimAxes();
   ctx.clearRect(0, 0, view.w, view.h);
-  const globe = new Path2D(), ground = new Path2D();
-  traceRim(globe);
-  traceRings(view.s < NEAR_S ? LAND_LEVELS.far : LAND_LEVELS.near, ground, holdsBack);
+  const { left, right, bottom } = pane(), globe = new Path2D(), coast = thin(view.s < NEAR_S ? "far" : "near", blur / view.s), near = ringsInPane(coast.rings), [first, last] = lightsSeen(), back = cam.axis.map(v => -v);
+  traceRim(globe); cutLand(coast, first);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(left, 0, right - left, bottom); ctx.clip();
   ctx.strokeStyle = THEME.air; ctx.lineWidth = 14; ctx.lineJoin = "round"; ctx.stroke(globe); // 地平線の空気の層
-  const paint = name => { ctx.fillStyle = THEME[`sea-${name}`]; ctx.fill(globe); ctx.fillStyle = THEME[`land-${name}`]; ctx.fill(ground, "evenodd"); };
-  paint("day");
-  ctx.save(); // 明るさの段は内側ほど暗いので、重ねて切り抜く
-  for (const [name, below] of LIGHTS.slice(1)) {
-    const area = new Path2D();
-    traceRings([shadeRing(below)], area, () => dot(cam.axis, sun) * -1 < Math.sin(below * RAD));
-    ctx.clip(area, "evenodd"); paint(name);
+  const height = dot(back, sun);
+  for (let i = first; i <= last; i++) { // 明るい段から順に。暗い段の海は、前の段の上に重ねる
+    const land = landIn(near, i, first, last), sea = i > first ? new Path2D() : globe, ground = new Path2D();
+    if (i > first) traceRings([cuts.lines[i].ring], sea, () => height < cuts.lines[i].h);
+    traceRings(land, ground, ring => (i === first || height < cuts.lines[i].h) && (i === last || height > cuts.next[i + 1].h) && inRing(ring.from || ring, back), Math.max(.7, blur));
+    ctx.fillStyle = THEME[`sea-${LIGHTS[i][0]}`]; ctx.fill(sea, "evenodd");
+    ctx.fillStyle = THEME[`land-${LIGHTS[i][0]}`]; ctx.fill(ground, "evenodd");
   }
   ctx.restore();
   if (area) drawArea();
@@ -3924,11 +4038,12 @@ function step(dt) {
     if (dawn.t === 1) dawn = null;
   }
 }
-let prev = performance.now();
+let prev = performance.now(), rough = false; // rough は、いま出ている地図が粗い輪郭か
 function frame(now) {
   const dt = clamp((now - prev) / 1000, 0, .1); prev = now; // 裏に回っていた間の時間は進めない
   step(dt);
-  if (dirty) { dirty = false; draw(); showHints(); $("top").classList.toggle("over", !WIDE.matches && !!pickSurface(view.width / 2, view.y - 1)); } // 寄って地図が文字の下まで来たら、文字の後ろに地を敷く
+  const moving = !!(glide || spin || dawn || pinch || drag?.moved);
+  if (dirty || (rough && !moving)) { dirty = false; rough = moving; draw(moving ? ROUGH : FINE); showHints(); $("top").classList.toggle("over", !WIDE.matches && !!pickSurface(view.width / 2, view.y - 1)); } // 寄って地図が文字の下まで来たら、文字の後ろに地を敷く
   requestAnimationFrame(frame);
 }
 
@@ -4576,4 +4691,4 @@ if (location.protocol.startsWith("http") && "serviceWorker" in navigator)
 </script>
 </body>
 </html>
-<!-- build 7d52bba6a54a -->
+<!-- build 20156add5703 -->
