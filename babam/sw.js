@@ -9,7 +9,7 @@
 "use strict";
 
 // この2行は tools/build_pwa.mjs が書く（手で直さない）
-const VERSION = "f3463ccfb04b";
+const VERSION = "bf69e78c88db";
 const FILES = ["./","manifest.json"];
 
 const HOME = new URL("./", self.location).href;
