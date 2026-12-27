@@ -450,7 +450,7 @@ button.link { min-height: 44px; margin-left: 6px; text-decoration: underline; te
   #top, #pick, #list { position: static; }
   #pick { max-height: none; } #pick::after { display: none; } #card { overflow: hidden; }
   #list { z-index: auto; }
-  #top { flex: none; }
+  #top { flex: none; } #top.free { padding-bottom: 22px; } #top.free.act { padding-bottom: 44px; } /* 日で絞っている間は、件数の行が日のボタンの下へ移る。その分を空けておき、日のボタンを動かさない（JS の showState） */
   #days, #homes, #kinds, #plan, #info { right: auto; width: var(--side); }
   #kinds { background: var(--paper); align-items: flex-start; } #kinds-sheet { max-height: 100%; animation: none; }
   #list-open, #list-head { display: none; }
@@ -472,7 +472,7 @@ button.link { min-height: 44px; margin-left: 6px; text-decoration: underline; te
   :root { --pad: 16px; --notch: max(0px, env(safe-area-inset-left, 0px) - var(--pad)); --right: env(safe-area-inset-right, 0px); --low: max(14px, env(safe-area-inset-bottom, 0px) + 4px); --side: calc(clamp(320px, 41vw, 372px) + var(--notch)); }
   #column { padding-left: var(--notch); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
   #column, #pick, #acts, #from { transition: none; } /* 送れる列の地の色をなじませると、替わった後も前の色が残って塗られることがある（Chromium。夜の行事から昼の行事へ移ると、紺の地に紺の字になる） */
-  #top { padding-top: 0; }
+  #top { padding-top: 0; } #top.free:not(.act) { padding-bottom: 0; }
   #units span { padding: 0 6px; font-size: 14px; } #days-open b { font-size: 14.5px; } #days-open small { font-size: 11px; } #days-open b::after { margin-left: 3px; width: 5px; height: 5px; }
   #pick { flex: 1 0 auto; border-bottom: 0; } #byday { display: flex; }
   #card { flex: 1 0 auto; overflow: hidden; overflow: clip visible; overscroll-behavior: auto; } /* 送るのは列ごと。clip は、指の縦の動きをここで止めないため。下へは切らない（すぐ下の #c-same の押せる範囲が、説明の枠の外まで要る） */
@@ -556,7 +556,7 @@ button.link { min-height: 44px; margin-left: 6px; text-decoration: underline; te
     <h3>おすすめの選び方</h3>
     <p>最初の画面には、1つのジャンルに偏らないように、これから行ける行事を選んで出しています。行事の少ない休みでは、先の休みの行事も日付を付けて足します。一覧の先頭の「おすすめ」は、その最初の3件です。選ばれなかった行事も、ジャンルの札と一覧で全部見られ、地図を寄せても出てきます。</p>
     <h3>期間</h3>
-    <p>画面の上で、日・週末・月を選びます。押すと、いつでも今日・次の週末・今月に来ます。矢印で前後へ、間の日付を押すと先の期間の一覧から選べます。「週末」は、土日・連休・年末年始・祝日の休みのかたまりで、前の日の夜の行事も入ります。平日の行事は「日」と「月」に出ます。</p>
+    <p>画面の上で、日・週末・月を選びます。押すと、いつでも今日・次の週末・今月に来ます。矢印で前後へ、間の日付を押すと先の期間の一覧から選べます。「週末」は、土日・連休・年末年始・祝日の休みのかたまりで、前の日の夜の行事も入ります。平日の行事は「日」と「月」に出ます。日のボタン（月では週末のボタン）を押すと、その日の行事だけになり、「期間に戻る」で戻ります。</p>
     <h3>出発地</h3>
     <p>いちばん上の「出発地」で選ぶと、近い行事が先に並びます。上位の3件には、行ける所の1件と、わざわざ行く理由のある遠出の1件を、あれば必ず入れます。近さは、県庁のある町から会場までの距離で分けています。80kmまでが「近い」、200kmまでと同じ都道府県の中が「少し足をのばす」、その先が「遠出」です。海を渡る時は、橋かトンネルを通る道のりで測ります。かかる時間ではないので、出かける前に「経路」で確かめてください。</p>
     <button id="about-home" type="button" aria-haspopup="dialog"></button>
@@ -4520,9 +4520,12 @@ let saved = new Set();          // 「行くかも」を付けた行事の id（
 let decided = "";               // そのうち、「これにする」で決めた1件の id（端末に保存）。まだなら空
 let pool = [], deck = [], pick = null; // 選んでいる日とジャンルの行事の全部と、そのうちめくって見る物（どちらもおすすめ順）と、大きく出している1件。
                                 // pick は deck の外のこともある（一覧・リンク・寄った地図から開いた時）
-let live = [];                  // pool のうち、件数に数えて、めくって見る物：これから行ける行事だけ。1件も無い時（過ぎた日など）は pool の全部。画面に出す件数は、どこも pool ではなくこれで数える（D66）
+let live = [];                  // within のうち、件数に数えて、めくって見る物：これから行ける行事だけ。1件も無い時（過ぎた日など）は pool の全部（日で絞っている間は、0件のまま）。画面に出す件数は、どこも pool ではなくこれで数える（D66）
 let later = new Map();          // deck のうち、この先の休みから借りた行事 → その休み
-let asides = [];                // live のうち、おすすめに入れないジャンルなので deck から外した物（クラブ）。地図の印には出す
+let only = null;                // 日のボタンで絞っている日の並び（日なら1つ、月で見ている時は、その週末の日の全部）。絞っていなければ null。block は変えずに、その中だけで効く（D89）
+let within = [];                // pool のうち、絞っている日にある物（終わった物も）。絞っていない時は pool と同じ。一覧に並べる物
+let whole = null;               // 日で絞る前の、期間全体の { live, deck, later }。地図の印と「この範囲だけ見る」の件数は、絞っている間もこれで決める
+let asides = [];                // 期間全体で、おすすめに入れないジャンルなので deck から外した物（クラブ）。地図の印には出す
 const turnOf = ev => later.get(ev) || block; // その行事を、どの休みの物として見せるか
 let clusters = [];              // 地図の印。1つの印が、近くの会場をまとめて持つ
 let dirty = true;
@@ -5045,7 +5048,7 @@ function readArea() {
   } catch {} // 読めない値は、しぼっていないものとして扱う
 }
 function setArea(next) {
-  area = next;
+  area = next; only = null;
   store.set("area", next ? JSON.stringify(next, ["corners", "lon", "lat", "s", "w", "h"]) : "");
   dive = null; full = !!next; // 範囲を決めた直後は、選ばずに全部を出して、いま見えていた印を減らさない。次に開いた時は、その範囲の中のおすすめから始まる
   showBlocks(); refresh(pick, { hold: true });
@@ -5367,15 +5370,20 @@ function showGenres() {
 }
 // 何を見ているかの1行。ジャンルは札の色で分かるので、ここでは塗りつぶした帯を出さない（D66）。地図の範囲と「出さない設定」は札に出ないので、やめるボタンを付けて必ず書く
 function showState() {
-  const n = live.length, own = deck.length - later.size, some = own < n, gone = pool.length > 0 && !canGo(live[0], block), past = block.to < today;
+  const n = live.length, own = deck.length - later.size, some = own < n, gone = !only && pool.length > 0 && !canGo(live[0], block), past = block.to < today;
   const off = genreKeys.filter(key => hidden.has(key)), names = off.length > 2 ? `${off.length}つのジャンル` : off.map(shortOf).join("・");
   const picked = some ? `${n}件から${own}件` : `${n}件`, extra = later.size ? `と、先の休みの${later.size}件` : "";
   const but = own + asides.length === n && [...new Set(asides.map(ev => shortOf(ev.genre)))].join("・"); // 出していないのが、おすすめに入れないジャンルだけの時は、そう書く（「偏らないように」は理由ではないため）
-  const [text, label, act] = past ? ["過ぎた日の行事です", "いまに戻る", () => setBlock(firstBlock())]
+  const kept = area ? "（範囲の中）" : off.length ? `（${names}なし）` : ""; // 日で絞っている間も、札に出ないしぼりは必ず書く
+  const [text, label, act] = only ? [`${dayName()}だけ：${focus ? shortOf(focus) : ""}${picked}${kept}`, "期間に戻る", leaveDay]
+    : past ? ["過ぎた日の行事です", "いまに戻る", () => setBlock(firstBlock())]
     : area ? [`地図の範囲だけ：${focus ? shortOf(focus) : ""}${picked}${extra}`, "外す", () => setArea(null)]
     : off.length ? [`${names}を出さない設定です（${picked}）`, "変える", () => openKinds(true)]
     : [!pool.length ? "" : gone ? "この期間に、これから行ける行事はもうありません" : focus ? `この期間の${block.events.filter(ev => reachable(ev) && canGo(ev, block)).length}件のうち、${shortOf(focus)}の${n}件を出しています`
       : but ? `この期間の${n}件のうち、${but}のほかの${own}件${extra}を出しています` : some ? `${n}件から${extra ? "" : weighs() ? "、近さと種類で" : "、偏らないように"}${own}件${extra}を選んでいます` : later.size ? `この期間の${own}件${extra}を出しています` : `この期間の${own}件を全部出しています`];
+  // 横に2段の画面では、上の段の行が伸びると、すぐ下の日のボタンが指の下から逃げ、同じ所をもう一度押した指が「期間に戻る」に当たる。絞っている間だけ、行を日のボタンの下に出し、上の段には元の行の高さを空けておく（D89）
+  const under = !!only && WIDE.matches; (under ? $("byday") : $("genres")).after($("state"));
+  $("top").classList.toggle("free", under); $("top").classList.toggle("act", under && (past || !!area || off.length > 0));
   $("state").className = label ? "act" : "";
   $("state").replaceChildren(...(label ? [button("", act, el("span", "", text), el("b", "", label))] : [el("span", "", text)]));
 }
@@ -5471,20 +5479,30 @@ $("from-open").addEventListener("click", openHomes); $("about-home").addEventLis
 let phases = new Map(); // 並べた時の、行事ごとの「これから・始まっている・終わった」。時刻が進んで変わったら並べ直す（checkClock）
 function choose() {
   pool = makeDeck(block.events.filter(wanted), block);
-  const open = pool.filter(ev => canGo(ev, block)); live = open.length ? open : pool; // しぼった時も、終わった物はめくらせない（札の件数と、めくる件数をそろえる）。終わった物は、一覧と、寄った地図に出る
-  const best = withoutAside(live), all = best.length < live.length ? makeDeck(best, block) : live; // 外した後で並べ直す。並べた後に抜くと、上位3件の遠出の枠が空く
-  ({ deck, later } = focus || full || !pool.length ? { deck: all, later: new Map() } : feature(pool, block, block === firstBlock() ? ahead() : []));
-  asides = live.filter(ev => isAside(ev) && !deck.includes(ev));
+  const open = pool.filter(ev => canGo(ev, block));
+  whole = pickFrom(pool, open.length ? open : pool, true); // しぼった時も、終わった物はめくらせない（札の件数と、めくる件数をそろえる）。終わった物は、一覧と、寄った地図に出る
+  asides = whole.live.filter(ev => isAside(ev) && !whole.deck.includes(ev));
+  within = only ? pool.filter(ev => only.some(day => onDay(ev, day))) : pool;
+  const mine = only && openIn(only); // 日で絞っている間は、その日の行事だけから同じ決まりで選び直す。先の休みからは借りない（D89）
+  ({ live, deck, later } = only ? pickFrom(mine, mine) : whole);
 }
-function refresh(keep = null, { time, still, hold } = {}) {
+// list（おすすめ順）から、めくる物を選ぶ。live は、そのうち件数に数える物。lend は、足りない時に先の休みから借りてよいか
+function pickFrom(list, live, lend = false) {
+  const best = withoutAside(live), all = best.length < live.length ? makeDeck(best, block) : live; // 外した後で並べ直す。並べた後に抜くと、上位3件の遠出の枠が空く
+  return { live, ...(focus || full || !list.length ? { deck: all, later: new Map() } : feature(list, block, lend && block === firstBlock() ? ahead() : [])) };
+}
+function refresh(keep = null, { time, still, hold } = {}) { // keep は、並べ直した後の deck から選ぶ関数でもよい
   if (focus && !offered(focus)) dropFocus();
+  if (only) checkDay();
   choose();
-  const all = [...new Set([...deck, ...pool])], some = full || asides.length <= SCARCE ? asides : asides.filter((ev, i) => asides.findIndex(o => venueOf.get(o) === venueOf.get(ev)) === i), marked = new Set([...deck, ...some]); // おすすめから外した物も、引いた地図に印だけは出す。多い月は、会場ごとに1件（おすすめの選び方の2と同じ）
+  if (typeof keep === "function") keep = keep();
+  const first = only ? [...deck, ...whole.deck.filter(ev => !whole.later.has(ev))] : deck; // 日で絞っている間も、期間全体の印を消さない
+  const all = [...new Set([...first, ...pool])], some = full || asides.length <= SCARCE ? asides : asides.filter((ev, i) => asides.findIndex(o => venueOf.get(o) === venueOf.get(ev)) === i), marked = new Set([...first, ...some]); // おすすめから外した物も、引いた地図に印だけは出す。多い月は、会場ごとに1件（おすすめの選び方の2と同じ）
   for (const v of venues) { v.here = []; v.shown = []; v.rank = Infinity; }
   all.forEach((ev, i) => { const v = venueOf.get(ev); v.here.push(ev); if (marked.has(ev)) v.shown.push(ev); v.rank = Math.min(v.rank, i); });
   grouped = "";
   showBlocks(); showGenres(); showState();
-  $("summary").textContent = `${blockText(block)}。${area ? "地図でしぼった範囲で、" : ""}${focus ? genreInfo(focus).label + "は" : ""}${live.length}件${deck.length - later.size < live.length ? `から、${deck.length - later.size}件を選んでいます` : ""}${later.size ? `。先の休みから${later.size}件` : ""}${weighs() ? `。${depart.name}に近い行事を先に並べています` : ""}`;
+  $("summary").textContent = `${blockText(block)}${only ? `のうち、${daysText(spanAt(only))}だけ` : ""}。${area ? "地図でしぼった範囲で、" : ""}${focus ? genreInfo(focus).label + "は" : ""}${live.length}件${deck.length - later.size < live.length ? `から、${deck.length - later.size}件を選んでいます` : ""}${later.size ? `。先の休みから${later.size}件` : ""}${weighs() ? `。${depart.name}に近い行事を先に並べています` : ""}`;
   phases = new Map(block.events.map(ev => [ev, phaseOf(ev, block.to)]));
   const next = (hold ? all : deck).includes(keep) ? keep : deck[0] || null;
   show(next, { time, still: still && next === keep });
@@ -5492,13 +5510,24 @@ function refresh(keep = null, { time, still, hold } = {}) {
 }
 // おすすめが足りない時に借りてよい、この先の休みの行事。日程を確認済みの物だけ
 const ahead = () => periods.off.filter(b => b.from > block.to && daysFrom(today, b.from) <= AHEAD).flatMap(b => makeDeck(b.events.filter(ev => wanted(ev) && isSure(ev) && !isAside(ev) && canGo(ev, b)), b).map(ev => [ev, b]));
-function setBlock(b, keep) { block = b; $("find").value = ""; refresh(keep, { hold: true }); $("rows").scrollTop = 0; }
+function setBlock(b, keep) { block = b; only = null; $("find").value = ""; refresh(keep, { hold: true }); $("rows").scrollTop = 0; }
 // しぼっているジャンルが、移った先の期間に無い時（か、時刻が進んで行ける物が無くなった時、季節のジャンルの時期が過ぎた時）は、しぼりを外して、そう知らせる。先にあれば、そこへ進むボタンを添える
 function dropFocus() {
   const key = focus, label = shortOf(key), where = `${area ? "この範囲の、" : ""}${block.name || blockDays(block)}`, next = inSeason(key) && nextOpen();
   focus = "";
   const why = !inSeason(key) ? `${label}の時期が過ぎました` : block.events.some(ev => ev.genre === key && reachable(ev)) ? `${where}に、これから行ける${label}はもうありません` : `${where}の${label}はまだ載っていません`;
   say(why, { why: true, label: next && `次の${label}へ`, act: () => { focus = key; setBlock(next); } }); // 何に替わったかは、札の色（おすすめ）と件数の行で分かるので、理由だけを書く
+}
+// 日のボタンで絞った日（D89）。絞りは、いま見ている期間の中だけの一時の物で、期間・単位・地図の範囲を替えた時と、検索・行くかも・リンクから行事を開いた時に外れる。同じ期間の中でジャンルを替えても、めくっても外れない
+const spanAt = days => ({ from: days[0], to: days.at(-1) });
+const dayName = () => only.length > 1 ? blockDays(spanAt(only)) : withWeekday(only[0]); // 狭い所に書く名前：「1月2日（土）」、週末は「1/9–11」
+const openIn = days => pool.filter(ev => days.some(day => openOn(ev, day))); // その日に、これから行ける行事
+function leaveDay() { only = null; refresh(pick, { hold: true }); $("rows").scrollTop = 0; } // 「期間に戻る」。見ていた行事は出したままにする
+// 時刻が進んで、期間ごと替わって絞った日が無くなった時は、外す。その日にこれから行ける行事が（ジャンルによらず）1件も無くなった時も、外して、そう知らせる（しぼったジャンルと同じ。D66）
+function checkDay() {
+  const name = dayName(), days = only.filter(day => day === block.eve || block.days.includes(day));
+  if (days.length && block.events.some(ev => reachable(ev) && days.some(day => openOn(ev, day)))) { only = days; return; }
+  only = null; if (days.length) say(`${name}に、これから行ける行事はもうありません`, { why: true });
 }
 // ジャンルでしぼる（"" はおすすめ）。同じ札をもう一度押すと、おすすめに戻る。「おすすめ」をもう一度押すと、おすすめの1件目を出す
 const hasNext = b => b.events.some(ev => wanted(ev) && canGo(ev, b));
@@ -5513,7 +5542,7 @@ const dayFor = ev => { const b = turnOf(ev), from = dayOf(ev) > b.from || dayOf(
 const skyFor = ev => hasTime(ev.startsAt) ? Date.parse(ev.startsAt) : Date.parse(dayFor(ev) + "T12:00:00Z") - ev.lon / 15 * 36e5;
 function show(ev, { still = false, time } = {}) {
   pick = ev; dirty = true;
-  if (!ev || !onDay(ev, seenDay)) seenDay = ev && savedDay.get(ev.id) || "";
+  if (!ev || !onDay(ev, seenDay)) seenDay = ev && (only?.find(day => openOn(ev, day)) || savedDay.get(ev.id)) || ""; // 日で絞っている間は、その日を見ている
   if (started && linkedId() && linkedId() !== ev?.id) { forgetLink(); if (hidden.size) showGenres(); } // 別の行事へ移ったら、住所欄に前のリンクを残さない。リンクの行事だけが出ていたジャンルも、並びから外す
   const v = ev && venueOf.get(ev);
   if (!ev) setSky(Date.parse(block.from + "T03:00:00Z"), time); else setSky(skyFor(ev), time); // 0件の時は正午（日本時間）
@@ -5523,8 +5552,9 @@ function show(ev, { still = false, time } = {}) {
     tint();
   }
   if (!ev) setFold(false);
-  $("empty").hidden = !!ev; $("card").hidden = $("from").hidden = $("acts").hidden = $("byday").hidden = !ev;
-  if (ev) { showCard(ev); showByDay(); } else showEmpty();
+  $("empty").hidden = !!ev; $("card").hidden = $("from").hidden = $("acts").hidden = !ev; $("byday").hidden = !ev && !only; // 絞った日に1件も無い時（ジャンルと重ねた時）も、ほかの日を押せるように残す
+  if (ev) showCard(ev); else showEmpty();
+  if (ev || only) showByDay();
   for (const row of $("rows").querySelectorAll(".row, .ticket")) row.setAttribute("aria-current", row.ev === ev);
   setCover();
   if (ev && !still) lookAt(v, time);
@@ -5609,12 +5639,16 @@ const FAR = ["近い", "少し足をのばす", "遠出"];
 function showFrom(ev) {
   const far = farIs(ev), why = weighs() && far === 2 ? reasonOf(ev, turnOf(ev)) : "", own = deck.length - later.size;
   const doubt = isSure(ev) ? "" : el("small", "proof", dotMark(ev), "日程は未確認。公式の発表を確かめてください"); // 背の低い画面でだけ出す（ふだんは説明の中の #c-sure）
-  const text = depart ? el("span", "", ...(area ? ["地図の範囲の中だけ（近さは使いません）"] : [`${depart.name}から`, far === 1 ? FAR[1] : el("b", "", FAR[far]), why && "・" + why])) : own < live.length && !area ? el("span", "low", `${live.length}件から${own}件を選んでいます`) : "";
+  const text = depart ? el("span", "", ...(area ? ["地図の範囲の中だけ（近さは使いません）"] : [`${depart.name}から`, far === 1 ? FAR[1] : el("b", "", FAR[far]), why && "・" + why])) : own < live.length && !area && !only ? el("span", "low", `${live.length}件から${own}件を選んでいます`) : "";
   $("from").replaceChildren(...[doubt, text].filter(Boolean)); $("from").className = depart ? "" : "low"; $("from").hidden = !$("from").firstChild;
   const box = $(LYING.matches ? "column" : "card"); // 説明を送る所。横向きでは、左の列ごと送る
   if (!depart && text && box.scrollHeight > box.clientHeight + 1) $("from").classList.add("cut"); // 説明が入り切らない時は、件数の行を外して、行く前に要ること（事前の申込みなど）に場所を譲る
 }
 function showEmpty() {
+  if (only) { // 絞った日に、選んだジャンルの行事が無い時
+    $("empty").replaceChildren(el("h2", "", `${dayName()}に、これから行ける${focus ? shortOf(focus) : "行事"}はありません。`), el("p", "", `${block.name || blockText(block)}には${whole.live.length}件あります。`), button("", leaveDay, "期間に戻る"));
+    return;
+  }
   const next = nextOpen(), ev = next && bestFor(next.events.filter(wanted), next);
   $("empty").replaceChildren(el("h2", "", area ? `この範囲には、${block.name || blockText(block)}の行事がまだ載っていません。` : `${block.name || blockText(block)}の行事は、まだ載っていません。`),
     el("p", "", ev ? `次は${dateJa(dayOf(ev))}の${ev.title}（${ev.spot}${isSure(ev) ? "" : "・日程は未確認"}）です。` : "この先の日程も、まだ載っていません。"),
@@ -5660,7 +5694,8 @@ const soonText = (ev, day) => { const n = daysFrom(today, day); return n === 0 ?
 // もう間に合わない行事から移る先：めくる並びの中で、次に来る「これから行ける」物。無ければ、行ける行事のある次の休み
 function chance() {
   const i = deck.indexOf(pick), ev = [...deck.slice(i + 1), ...deck.slice(0, Math.max(0, i))].find(ev => canGo(ev, turnOf(ev)));
-  return ev ? () => show(ev) : (next => next && (() => setBlock(next)))(nextOpen());
+  const out = !ev && only && whole.deck.find(ev => ev !== pick && pool.includes(ev) && canGo(ev, block)); // 絞った日にもう無ければ、先の期間へ飛ぶ前に、同じ期間のほかの日へ
+  return ev ? () => show(ev) : out ? () => { only = null; refresh(out); } : (next => next && (() => setBlock(next)))(nextOpen());
 }
 // 札に書くこと。言い切ってよいのは、データにある日と時刻だけ。未確認の行事には「開催中」と書かず「予定では」と書く
 function slipOf(ev) {
@@ -5707,13 +5742,27 @@ function showSlip(ev) {
 }
 
 // ---- 日のボタン --------------------------------------------------------------
-// 選んでいる期間の日ごとに（月で見ている時は、その月の週末ごとに）、件数と、その日のおすすめへ移るボタンを並べる（「26 土 26件」）。続けて押すと、その日の次のおすすめへ移る。いま出している行事のある日には印を付ける。
+// 選んでいる期間の日ごとに（月で見ている時は、その月の週末ごとに）、件数と、その日だけに絞るボタンを並べる（「26 土 26件」）。押すと、めくる並び・件数の行・一覧がその日の行事だけになり、その日のおすすめが出る（D89）。続けて押すと、その日の次のおすすめへ移る。
+// 印は、絞っている日に付ける。絞っていない時は、いま出している行事のある日に付ける。
 // 数えるのは、その日にこれから行ける行事（何日も続く行事は、ある日の全部で数える。D66）。過ぎた日と、もう行ける物が無い日は押せない。過ぎた休みを見ている時だけは、全部を数える
 const onDay = (ev, day) => day === block.eve ? hasTime(ev.startsAt) && hourOf(ev) >= NIGHT_FROM && dayOf(ev) <= day && lastDayOf(ev) >= day : lastDayOf(ev) > dayOf(ev) && !isNight(ev) ? dayOf(ev) <= day && lastDayOf(ev) >= day : dayFor(ev) === day;
 const openOn = (ev, day) => onDay(ev, day) && (block.to < today || phaseOf(ev, day) === TO_COME);
-const bestOf = span => { const on = list => list.filter(ev => !later.has(ev) && span.some(day => openOn(ev, day))), best = on(deck); return best.length ? best : withoutAside(on(pool)); }; // おすすめに1件も無い日は、その日の全部から
+const bestOf = span => { // その日のおすすめ。絞った後は deck がそのまま入る
+  const on = list => list.filter(ev => !later.has(ev) && span.some(day => openOn(ev, day))), best = on(deck); return best.length ? best : withoutAside(on(pool)); // おすすめに1件も無い日は、その日の全部から
+};
 let dayKey = "";
 let seenDay = ""; // 日のボタンで選んだ日。何日も続く行事を、どの日の予定として残すかに使う（下の dayToGo）
+function pressDay(span) {
+  const same = only?.join() === span.join(), narrow = !same && (only || whole.later.size || pool.some(ev => !span.some(day => onDay(ev, day)))); // 期間の行事が全部その日にある時（日で見ている時など）は、絞っても何も変わらないので、絞らない
+  const turn = pick && daily(pick) && span.some(day => openOn(pick, day)) && !span.includes(dayToGo(pick)); // 毎日同じ時刻に続く行事は、まず行く日だけを替える。もう一度押すと、その日の次のおすすめへ
+  const next = () => {
+    const best = bestOf(span), ev = turn ? pick : best[(best.indexOf(pick) + 1) % best.length]; seenDay = span.length < 2 ? span[0] : ev && span.find(day => openOn(ev, day)) || ""; // ev は、件数を出した後に、行ける行事が無くなっていた時だけ無い
+    if (turn && saved.has(pick.id)) { savedDay.set(pick.id, seenDay); storeDays(); }
+    return ev;
+  };
+  if (!narrow) return show(next(), { still: turn });
+  only = span; refresh(next, { hold: true, still: turn }); $("rows").scrollTop = 0;
+}
 function showByDay() {
   const days = [...(block.eve && !(block.eve < today && block.to >= today) && pool.some(ev => onDay(ev, block.eve)) ? [block.eve] : []), ...block.days];
   const spans = block.unit === "month" ? periods.off.map(b => days.filter(day => b.days.includes(day))).filter(span => span.length) : days.map(day => [day]); // 月で見ている時は、日ごとではなく、その月の週末ごと
@@ -5722,16 +5771,12 @@ function showByDay() {
     dayKey = key; $("byday").className = list.length > 3 ? "tight" : ""; $("byday").setAttribute("aria-label", block.unit === "month" ? "週末ごとのおすすめ" : "日ごとのおすすめ");
     $("byday").replaceChildren(...list.map(({ span, n, gone }) => {
       const one = span.length < 2, [day] = span, said = one ? withWeekday(day) : `${withWeekday(day)}〜${withWeekday(span.at(-1), `${+span.at(-1).slice(8)}日`)}`;
-      const e = button("", () => {
-        const on = span.find(day => openOn(pick, day)), turn = daily(pick) && on && !span.includes(dayToGo(pick)), best = bestOf(span), ev = turn ? pick : best[(best.indexOf(pick) + 1) % best.length]; seenDay = one ? day : span.find(day => openOn(ev, day));
-        if (!turn) return show(ev);
-        if (saved.has(pick.id)) { savedDay.set(pick.id, seenDay); storeDays(); } show(pick, { still: true }); // 毎日同じ時刻に続く行事は、まず行く日だけを替える。もう一度押すと、その日の次のおすすめへ
-      }, el("span", "", el("b", "", one ? String(+day.slice(8)) : `${+day.slice(8)}–${+span.at(-1).slice(8)}`), one ? ` ${DAYS[weekday(day)]}` : ""), " ", el("small", "", gone ? "過ぎた日" : `${n}件`));
+      const e = button("", () => pressDay(span), el("span", "", el("b", "", one ? String(+day.slice(8)) : `${+day.slice(8)}–${+span.at(-1).slice(8)}`), one ? ` ${DAYS[weekday(day)]}` : ""), " ", el("small", "", gone ? "過ぎた日" : `${n}件`));
       e.span = span; e.value = day; e.disabled = gone || !n; e.setAttribute("aria-label", `${said}、${gone ? "過ぎた日" : `${n}件${n ? `。この${one ? "日" : "週末"}のおすすめを見る` : ""}`}`);
       return e;
     }));
   }
-  for (const e of $("byday").children) e.setAttribute("aria-pressed", !e.disabled && !later.has(pick) && (daily(pick) ? e.span.includes(dayToGo(pick)) : e.span.some(day => onDay(pick, day)))); // 毎日同じ時刻に続く行事は、カレンダーに入る日だけに印を付ける
+  for (const e of $("byday").children) e.setAttribute("aria-pressed", only ? e.span.join() === only.join() : !e.disabled && !later.has(pick) && (daily(pick) ? e.span.includes(dayToGo(pick)) : e.span.some(day => onDay(pick, day)))); // 毎日同じ時刻に続く行事は、カレンダーに入る日だけに印を付ける
 }
 
 // ---- 色の面と札 -------------------------------------------------------------
@@ -5766,9 +5811,9 @@ function ticket(ev, act, { dated = false, link = false, foot = [] } = {}) {
 // 並びの理由が、送っている間も画面で分かるようにする：左の列は並べた順のもと（始まる時刻・終わる日・日付）だけ。同じ物が続く間は1回だけ書く
 const RECS = 3, ENOUGH = 5; // 行事が ENOUGH 件までの休みは、表がそのまま1画面に収まるので、「おすすめ」の組を出さない（同じ物が2回並ぶだけになる）
 // 1行。at は左の列の言葉（読み上げ用）、facts は場所の前に書くこと
-function rowOf(ev, at, { facts = [] } = {}) {
+function rowOf(ev, at, { facts = [], stay = false } = {}) {
   const place = ev.spot.includes(ev.city.replace(/[市町村区]$/, "")) ? ev.spot : `${ev.spot}・${ev.city}`; // 「札幌競馬場・札幌」と、町の名前を2度書かない
-  const e = button("row", () => { closeList(); jumpTo(ev); }, el("span", "t sr", at + " "), faceOf(ev), el("span", "text", el("span", ev.title.split(" ").some(w => /^[^!-~]{15,17}$/.test(w)) ? "n slim" : "n", ev.title), // 15〜17字のチーム名は、最後の1字だけが折り返さない大きさにする
+  const e = button("row", () => { closeList(); jumpTo(ev, stay); }, el("span", "t sr", at + " "), faceOf(ev), el("span", "text", el("span", ev.title.split(" ").some(w => /^[^!-~]{15,17}$/.test(w)) ? "n slim" : "n", ev.title), // 15〜17字のチーム名は、最後の1字だけが折り返さない大きさにする
    
     el("span", "p", sr(genreInfo(ev.genre).label), doubtMark(ev), isOver(ev) ? sr(endedText(ev)) : "", [...facts, place].filter(Boolean).join("・"))));
   e.ev = ev; e.setAttribute("aria-current", ev === pick);
@@ -5798,8 +5843,8 @@ const words = new Map(ALL_EVENTS.map(ev => [ev, plain([ev.title, ev.spot, ev.cit
 const aboutLink = () => { const b = button("to-info", openInfo, "この地図について"); b.setAttribute("aria-haspopup", "dialog"); return b; }; // 説明は別の画面に置き、一覧と「行くかも」の終わりには、この1行だけを出す
 const doubts = events => { const n = events.filter(ev => !isSure(ev)).length; return n ? `・うち未確認${n}件` : ""; };
 function showRows() {
-  const ask = plain($("find").value), parts = [], dated = ev => ({ facts: [isOver(ev) || !hasTime(ev.startsAt) ? "" : timeOf(ev), isOver(ev) ? "" : factOf(ev).replace(/^(今日|明日|今夜|初日|開始時刻を過ぎています)$|^今日まで$/, "")] });
-  $("list-title").textContent = ask ? "さがす" : `${block.name || blockDays(block)} ${focus ? shortOf(focus) : ""}${live.length < pool.length ? "これから" : focus ? "" : "全"}${live.length}件`; // 題と中身を食い違わせない
+  const ask = plain($("find").value), parts = [], stay = !!only, dated = ev => ({ facts: [isOver(ev) || !hasTime(ev.startsAt) ? "" : timeOf(ev), isOver(ev) ? "" : factOf(ev).replace(/^(今日|明日|今夜|初日|開始時刻を過ぎています)$|^今日まで$/, "")] });
+  $("list-title").textContent = ask ? "さがす" : `${only ? dayName() : block.name || blockDays(block)} ${focus ? shortOf(focus) : ""}${live.length < within.length ? "これから" : focus ? "" : "全"}${live.length}件`; // 題と中身を食い違わせない
   if (ask) {
     const hits = SORTED_EVENTS.filter(ev => ask.split(" ").every(w => words.get(ev).includes(w))), next = hits.filter(ev => !isOver(ev)), old = hits.filter(isOver).reverse();
     parts.push(el("h3", "", `「${$("find").value.trim()}」`, el("small", "", hits.length ? `${hits.length}件${doubts(hits)}` : "")));
@@ -5808,23 +5853,25 @@ function showRows() {
     if (hits.length > LIMIT) parts.push(el("p", "", `ほか${hits.length - LIMIT}件。言葉を足すとしぼれます。`));
   } else {
     if (area) parts.push(el("p", "", "地図でしぼった範囲の行事だけを出しています。", button("link", () => setArea(null), "外して全国を見る")));
+    if (only) parts.push(el("p", "", `${dayName()}だけを出しています。`, button("link", leaveDay, "期間に戻る")));
     if (focus) parts.push(el("p", "", `${shortOf(focus)}だけを出しています。`, button("link", () => setFocus(""), "外して全部見る"))); // 上の札と同じ操作。スマホでは、一覧が札を隠すので、ここからも外せるようにする
-    if (!pool.length) parts.push(el("p", "", "行事は、まだ載っていません。"));
-    if (live.length > ENOUGH && canGo(live[0], block)) parts.push(el("h3", "", "おすすめ", weighs() ? el("small", "", `${depart.name}から`) : ""), ...deck.slice(0, RECS).map(ev => { const e = ticket(ev, () => { closeList(); jumpTo(ev); }, { dated: true }); e.setAttribute("aria-current", ev === pick); return e; }), el("h3", "all", "全部の行事", el("small", "", "時刻順")));
+    if (!within.length) parts.push(el("p", "", "行事は、まだ載っていません。"));
+    if (live.length > ENOUGH && canGo(live[0], block)) parts.push(el("h3", "", "おすすめ", weighs() ? el("small", "", `${depart.name}から`) : ""), ...deck.slice(0, RECS).map(ev => { const e = ticket(ev, () => { closeList(); jumpTo(ev, stay); }, { dated: true }); e.setAttribute("aria-current", ev === pick); return e; }), el("h3", "all", "全部の行事", el("small", "", "時刻順")));
     // 何日も続く行事は、どの日にも入れずに先に出す（始まりの日だけに並べると、ほかの日には無いように見える）。続きは日付ごとに、時刻順
-    const long = pool.filter(ev => lastDayOf(ev) > dayOf(ev) && !isNight(ev)).sort((a, b) => lastDayOf(a).localeCompare(lastDayOf(b)) || byDate(a, b)), days = [...(block.eve ? [block.eve] : []), ...block.days].map(day => [day, pool.filter(ev => !long.includes(ev) && dayFor(ev) === day).sort(byDate)]).filter(([, events]) => events.length).sort(([, a], [, b]) => a.every(isOver) - b.every(isOver)); // 全部終わった日は後ろに回す（前夜の花火が先頭に来ないように）
+    const long = within.filter(ev => lastDayOf(ev) > dayOf(ev) && !isNight(ev)).sort((a, b) => lastDayOf(a).localeCompare(lastDayOf(b)) || byDate(a, b)), days = [...(block.eve ? [block.eve] : []), ...block.days].map(day => [day, within.filter(ev => !long.includes(ev) && dayFor(ev) === day).sort(byDate)]).filter(([, events]) => events.length).sort(([, a], [, b]) => a.every(isOver) - b.every(isOver)); // 全部終わった日は後ろに回す（前夜の花火が先頭に来ないように）
     const add = (title, note, events, label, options) => parts.push(el("h3", "", title, el("small", "", `${events.length}件${note}${doubts(events)}`)), ...slotsOf(events.filter(ev => !isOver(ev)), label, options), ...oldOf(events, label, options));
-    if (long.length) add("何日も続く行事", "・終わる日が近い順", long, endLabel, ev => ({ facts: [dayOf(ev) >= today && !isOver(ev) ? `${dateJa(dayOf(ev))}から` : "", hasTime(ev.startsAt) ? `${timeOf(ev)}開始` : "", /^今日.*(まで|ころ)/.test(factOf(ev)) && factOf(ev) !== "今日まで" ? factOf(ev).replace(/・.*/, "") : ""] }));
-    for (const [day, events] of days) add(withWeekday(day), "", events, clockLabel, ev => ({ facts: [isNight(ev) && !ev.dawn && !isOver(ev) && !GENRES[ev.genre].overnight || /^今日\d+時/.test(factOf(ev)) ? factOf(ev) : ""] }));
+    if (long.length) add("何日も続く行事", "・終わる日が近い順", long, endLabel, ev => ({ stay, facts: [dayOf(ev) >= today && !isOver(ev) ? `${dateJa(dayOf(ev))}から` : "", hasTime(ev.startsAt) ? `${timeOf(ev)}開始` : "", /^今日.*(まで|ころ)/.test(factOf(ev)) && factOf(ev) !== "今日まで" ? factOf(ev).replace(/・.*/, "") : ""] }));
+    for (const [day, events] of days) add(withWeekday(day), "", events, clockLabel, ev => ({ stay, facts: [isNight(ev) && !ev.dawn && !isOver(ev) && !GENRES[ev.genre].overnight || /^今日\d+時/.test(factOf(ev)) ? factOf(ev) : ""] }));
     if (later.size) parts.push(el("h3", "", "先の休みから", el("small", "", `${later.size}件・行事が少ないので足した分`)), ...slotsOf([...later.keys()].sort(byDate), dateLabel, dated));
   }
   $("rows").replaceChildren(...parts, aboutLink());
 }
-// どこにある行事でも、見える日とジャンルに切り替えてから大きく出す
-function jumpTo(ev) {
+// どこにある行事でも、見える日とジャンルに切り替えてから大きく出す。日の絞りは外す。stay は、絞った日だけを並べた一覧の行から選んだ時で、その日の行事に決まっているので、絞ったままにする（外すと、選んだ後の「次へ」でまた別の日へ飛ぶ。D89）
+function jumpTo(ev, stay = false) {
+  if (!stay) only = null;
   setFold(false); // 名前で選んだ物は、説明を開いて出す
   if (area && !inArea(venueOf.get(ev))) area = null; // 範囲の外の行事は全国に戻して出す。おぼえた範囲は消さない（次に開いた時はまたそこから）
-  seenDay = ""; const all = [...inUnit(), ...blocks].filter(b => b.events.includes(ev)), own = savedDay.has(ev.id) && all.find(b => b.days.includes(planDay(ev))); // 行く日をおぼえている行事は、その日のある期間で開く。いまの単位で開けない物（週末で見ている時の、平日の行事）は、その日で開く
+  seenDay = ""; const all = [...inUnit(), ...blocks].filter(b => b.events.includes(ev)), own = !stay && savedDay.has(ev.id) && all.find(b => b.days.includes(planDay(ev))); // 行く日をおぼえている行事は、その日のある期間で開く。いまの単位で開けない物（週末で見ている時の、平日の行事）は、その日で開く
   if (own) block = own; else if (!later.has(ev) && !block.events.includes(ev)) block = all.find(b => canGo(ev, b)) || all.find(b => b.to >= today) || all[0] || block;
   if (focus && (focus !== ev.genre || !offered(focus))) focus = ""; // 終わった行事などを名前で開いた時は、知らせずに外す（その行事を見たくて押しているため）
   refresh(ev, { hold: true }); reveal();
@@ -6137,7 +6184,7 @@ function showHints() {
   write("home", folded ? "説明に戻る" : area ? "範囲全体に戻る" : "日本全体に戻る"); // 広げている間は、選んだ行事の説明を開くボタン。説明が開いている時（寄っている時・PC）は、地図を引くだけのボタン
   $("home").hidden = wide && (!!glide || atHome());
   // 寄って見ている時だけ、その範囲でしぼれる。しぼる意味が無い時（0件・全部入る）は、PC では出さず、スマホでは押せない形で件数だけを出す（段の高さが変わって地図が動かないように）
-  const now = !area && (wide ? !glide && isClose() : folded || near) && live.length > 1 && areaNow(), n = now ? live.filter(ev => inArea(venueOf.get(ev), now)).length : 0, use = n > 0 && n < live.length && isClose();
+  const now = !area && (wide ? !glide && isClose() : folded || near) && whole.live.length > 1 && areaNow(), n = now ? whole.live.filter(ev => inArea(venueOf.get(ev), now)).length : 0, use = n > 0 && n < whole.live.length && isClose(); // 範囲でしぼると日の絞りは外れるので、期間全体で数える
   $("area").hidden = wide && !area && !use; $("area").disabled = !area && !use; $("area").setAttribute("aria-pressed", !!area);
   write("area", area ? "この範囲だけ・外す" : use ? `この範囲だけ見る ${n}件` : now && !n ? "この範囲には0件" : "寄せると範囲でしぼれます");
   if (!wide) { hintBox = zoomBox = null; hintKey = ""; return; }
@@ -6162,6 +6209,7 @@ function resize() {
   const bottom = wide ? h : h - $("pick").offsetHeight;
   if (placed === [w, h, dpr, side, right, top, bottom].join()) return;
   queueMicrotask(placeSay);
+  const closing = isClose(bound()); // 自分で寄っている（か、寄る途中）か。置き場所を替える前の大きさで決める：上の段の行が伸びて地図が低くなると base が縮み、日本全体へ向かう途中の動きまで「寄っている」に見えるため
   const opening = laid && !folded, spreading = folded && !laid, close = placed ? view.s / base().s : 1, whole = spreading && !!placed && atHome();
   let seen = false, mid = [view.x + view.width / 2, view.y + view.height / 2], held = (folded || opening) && placed && pickSurface(...mid);
   if (opening && pick) { const v = venueOf.get(pick).vec, at = project(v); if (facing(v) > .12 && at[0] > 0 && at[0] < view.w && at[1] > view.y && at[1] < view.y + view.height) { mid = at; held = v; seen = true; } } // 説明に戻す時は、目が追っている選んだ印を動かさない
@@ -6182,7 +6230,7 @@ function resize() {
   view.lens = Math.max(view.width * .9, view.height); fitHome(); leanHome(opening || !!swell);
   if (opening && pick) { still(); return lookAt(venueOf.get(pick), .5, close > 1.6 && seen); } // 戻す時も絵はそのままで、そこから選んだ会場へ動く
   moveView({ s: base().s * close });
-  if (pick && !isClose(bound())) lookAt(venueOf.get(pick), glide ? .7 : 0); // 動いている途中なら、新しい置き場所へ向け直す
+  if (pick && !closing) lookAt(venueOf.get(pick), glide ? .7 : 0, false); // 動いている途中なら、新しい置き場所へ向け直す
 }
 // 行事ごとに下の面の高さが少し変わる。めくるたびに地図が揺れないよう、大きく変わった時だけ合わせ直す
 const fit = new ResizeObserver(() => { setCover(); dirty = true; if (WIDE.matches || Math.abs(innerHeight - $("pick").offsetHeight - view.y - view.height) > 40 || Math.abs($("top").offsetHeight - view.y) > 2) resize(); }); fit.observe($("pick")); fit.observe($("top"));
@@ -6191,6 +6239,7 @@ function reshape() {
   const turned = innerWidth !== view.w;
   if (!turned && listOpen() && $("list").contains(document.activeElement)) return;
   if (folded && (WIDE.matches || turned)) setFold(false);
+  if (only) showState(); // 日で絞っている間の行は、縦と横で場所が違う
   resize(); if (turned && pick) { showFrom(pick); resize(); } // 説明の下の1行を出すかは、高さで変わる
   tint(); fitBar(); matchSteps();
 }
@@ -6232,7 +6281,7 @@ function checkClock() {
   const was = today, turned = localToday() !== was;
   if (pick && !turned) { showSlip(pick); showByDay(); } // 「あと◯分」と、日ごとの件数を進める
   if (!turned && planOpen() && planKey() !== planned) { showPlan(); showSaved(); }
-  if (!turned && (listOpen() || block.events.every(ev => phaseOf(ev, block.to) === phases.get(ev)))) return;
+  if (!turned && (listOpen() || block.events.every(ev => phaseOf(ev, block.to) === phases.get(ev)) && (!only || openIn(only).length === live.length))) return; // 絞った日の件数は、何日も続く行事のその日の回が始まっただけでも変わる
   const ended = pick && phaseOf(pick, turnOf(pick).to) === OVER && (turned || phases.get(pick) !== OVER) && pick.id !== linkedId();
   if (turned) {
     today = localToday(); rebuild(); if (planOpen()) showPlan();
@@ -6269,4 +6318,4 @@ if (location.protocol.startsWith("http") && "serviceWorker" in navigator)
 </script>
 </body>
 </html>
-<!-- build b6ff59318d6b -->
+<!-- build 01269f749337 -->
