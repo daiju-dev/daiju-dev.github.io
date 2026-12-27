@@ -558,7 +558,7 @@ button.link { min-height: 44px; margin-left: 6px; text-decoration: underline; te
     <h3>期間</h3>
     <p>画面の上で、日・週末・月を選びます。押すと、いつでも今日・次の週末・今月に来ます。矢印で前後へ、間の日付を押すと先の期間の一覧から選べます。「週末」は、土日・連休・年末年始・祝日の休みのかたまりで、前の日の夜の行事も入ります。平日の行事は「日」と「月」に出ます。日のボタン（月では週末のボタン）を押すと、その日の行事だけになり、「期間に戻る」で戻ります。</p>
     <h3>出発地</h3>
-    <p>いちばん上の「出発地」で選ぶと、近い行事が先に並びます。上位の3件には、行ける所の1件と、わざわざ行く理由のある遠出の1件を、あれば必ず入れます。近さは、県庁のある町から会場までの距離で分けています。80kmまでが「近い」、200kmまでと同じ都道府県の中が「少し足をのばす」、その先が「遠出」です。海を渡る時は、橋かトンネルを通る道のりで測ります。かかる時間ではないので、出かける前に「経路」で確かめてください。</p>
+    <p>いちばん上の「出発地」で選ぶと、近い行事を優先しておすすめします。行ける所の1件と、わざわざ行く理由のある遠出の1件は、あれば必ず入れます。近さは、県庁のある町から会場までの距離で分けています。80kmまでが「近い」、200kmまでと同じ都道府県の中が「少し足をのばす」、その先が「遠出」です。海を渡る時は、橋かトンネルを通る道のりで測ります。かかる時間ではないので、出かける前に「経路」で確かめてください。</p>
     <button id="about-home" type="button" aria-haspopup="dialog"></button>
     <h3>行くかも</h3>
     <p>「行くかも」を付けた行事と、「これにする」で決めた1件は、この端末の中にだけ残ります。どこにも送りません。カレンダーには、「これにする」で決めた後の「カレンダー」から入れられます。毎日同じ時刻に続く行事は、見ていた日も一緒に残り、その日の予定として入ります。「時刻が重なりそうです」は、終わる時刻が分からない行事を、バスケは2時間半、公演は3時間のように、目安の長さで見て出しています。会場から会場への移動の時間は入れていません。時刻を載せていない行事には出ません。</p>
@@ -4320,7 +4320,7 @@ const weighs = () => !!depart && !area; // 近さを並びに効かせるか。�
 const farIs = ev => venueOf.get(ev).far;
 
 // ---- おすすめの並び ---------------------------------------------------------
-// 「ここへ行こう」を1件ずつめくる順。データから決まる物だけで並べる：
+// おすすめ順（強い順）。どれを選ぶか（下の feature）と、地図の印の代表を決めるのに使う。めくる順ではない：めくる順は、選び終えた後に日付順へ並べ直す（inTurn。D90）。データから決まる物だけで並べる：
 //   1. これから行ける確認済み → これから行ける未確認 → もう始まっている物（途中から行ける祭りなどは除く）→ 終わった物
 //   2. それぞれの中では、珍しいジャンル・大きな大会ほど先。ジャンルが続かないよう、1つずつ順番に出す
 //   3. 出発地を選んでいる時は、近い物ほど点を足し（CLOSER）、遠出の行事が上位から消えないように最低1件を残す（下の reach）。選んでいない時は、上位が同じ地方に固まらないように散らす（scatter）
@@ -4518,13 +4518,14 @@ let focus = "";                 // いましぼっているジャンル（上の
 let full = false;               // しぼらない時も、選ばずに全部を出すか。地図の範囲を決めた直後だけ（setArea）
 let saved = new Set();          // 「行くかも」を付けた行事の id（端末に保存）
 let decided = "";               // そのうち、「これにする」で決めた1件の id（端末に保存）。まだなら空
-let pool = [], deck = [], pick = null; // 選んでいる日とジャンルの行事の全部と、そのうちめくって見る物（どちらもおすすめ順）と、大きく出している1件。
+let pool = [], deck = [], pick = null; // 選んでいる日とジャンルの行事の全部（おすすめ順）と、そのうちめくって見る物（日付順。D90）と、大きく出している1件。
                                 // pick は deck の外のこともある（一覧・リンク・寄った地図から開いた時）
+let ranked = [];                // deck と同じ顔ぶれの、おすすめ順。地図の印の代表とまとめ方は、めくる順ではなくこれで決める
 let live = [];                  // within のうち、件数に数えて、めくって見る物：これから行ける行事だけ。1件も無い時（過ぎた日など）は pool の全部（日で絞っている間は、0件のまま）。画面に出す件数は、どこも pool ではなくこれで数える（D66）
 let later = new Map();          // deck のうち、この先の休みから借りた行事 → その休み
 let only = null;                // 日のボタンで絞っている日の並び（日なら1つ、月で見ている時は、その週末の日の全部）。絞っていなければ null。block は変えずに、その中だけで効く（D89）
 let within = [];                // pool のうち、絞っている日にある物（終わった物も）。絞っていない時は pool と同じ。一覧に並べる物
-let whole = null;               // 日で絞る前の、期間全体の { live, deck, later }。地図の印と「この範囲だけ見る」の件数は、絞っている間もこれで決める
+let whole = null;               // 日で絞る前の、期間全体の { live, deck, later }（この deck は、おすすめ順のまま）。地図の印と「この範囲だけ見る」の件数は、絞っている間もこれで決める
 let asides = [];                // 期間全体で、おすすめに入れないジャンルなので deck から外した物（クラブ）。地図の印には出す
 const turnOf = ev => later.get(ev) || block; // その行事を、どの休みの物として見せるか
 let clusters = [];              // 地図の印。1つの印が、近くの会場をまとめて持つ
@@ -5441,7 +5442,7 @@ $("days-close").addEventListener("click", closeDays);
 function readHome() { const name = store.get("home"); depart = DEPARTURES.find(d => d.name === name) || null; setFar(); }
 function setDepart(next) {
   depart = next; store.set("home", next ? next.name : ""); setFar();
-  $("homes").hidden = $("info").hidden = $("plan").hidden = true; closeList(); showDepart(); refresh(null); // 並びが変わったことが分かるように、おすすめの1件目から見せる
+  $("homes").hidden = $("info").hidden = $("plan").hidden = true; closeList(); showDepart(); refresh(null); // 選び直したことが分かるように、おすすめの1件目から見せる
   $("from-open").focus({ preventScroll: true }); bump($("from-open")); // 知らせは出さない。いちばん上の「東京から」と、説明の下の近さの1行（showFrom）に出続ける（D72）
 }
 const homesOpen = () => !$("homes").hidden;
@@ -5454,7 +5455,7 @@ function openHomes(e) {
     rows.at(-1).list.append(choice(d, d.name, d.region === "北海道" ? el("small", "", d.seat) : ""));
   }
   const all = el("ul", "all", choice(null, "決めない（全国から）"));
-  $("homes-rows").replaceChildren(el("p", "", "選ぶと、近い行事が先に並びます。遠くの行事も消えません。選んだ所はこの端末の中にだけ残り、現在地は使いません。"), all, ...rows.flatMap(r => [r.head, r.list]));
+  $("homes-rows").replaceChildren(el("p", "", "選ぶと、近い行事を優先しておすすめします。遠くの行事も消えません。選んだ所はこの端末の中にだけ残り、現在地は使いません。"), all, ...rows.flatMap(r => [r.head, r.list]));
   $("homes").hidden = false; $("homes-close").focus({ preventScroll: true });
   $("homes-rows").scrollTop = 0; const now = depart && $("homes-rows").querySelector('[aria-pressed="true"]'); if (now) $("homes-rows").scrollTop = Math.max(0, now.offsetTop - $("homes-rows").clientHeight / 2);
 }
@@ -5484,8 +5485,24 @@ function choose() {
   asides = whole.live.filter(ev => isAside(ev) && !whole.deck.includes(ev));
   within = only ? pool.filter(ev => only.some(day => onDay(ev, day))) : pool;
   const mine = only && openIn(only); // 日で絞っている間は、その日の行事だけから同じ決まりで選び直す。先の休みからは借りない（D89）
-  ({ live, deck, later } = only ? pickFrom(mine, mine) : whole);
+  ({ live, deck: ranked, later } = only ? pickFrom(mine, mine) : whole);
+  deck = inTurn(ranked); // 選び終えてから並べ直す。選び方は、おすすめ順のまま変わらない
 }
+// めくる順（D90）：日付順。同じ日の中は開始時刻順で、時刻の無い物は最後（一覧の byDate と同じ。正午などに置くと、時刻が決まっているように見える）。時刻まで同じ物は、おすすめ順のまま
+let turnDays = new Map(); // めくる物 → どの日の行事としてめくるか
+function inTurn(list) {
+  turnDays = new Map(list.map(ev => [ev, turnDay(ev)]));
+  const at = new Map(list.map(ev => [ev, hasTime(ev.startsAt) ? startOn(ev, turnDays.get(ev)) : Infinity]));
+  return [...list].sort((a, b) => turnDays.get(a).localeCompare(turnDays.get(b)) || (at.get(a) > at.get(b)) - (at.get(a) < at.get(b)));
+}
+// 説明の札と日のボタンの印が示す日にそろえる：夜をまたぐ行事は、始まった夜。何日も続く行事は、絞っている日か、日のボタンや「行くかも」で決めた日か、その期間で最初にある日（もう始まっていれば今日。今日の分が終わっていれば明日）。借りた物は、その先の休みの日
+function turnDay(ev) {
+  if (isNight(ev)) return dayOf(ev);
+  const b = turnOf(ev), kept = daily(ev) && (ev === pick && onDay(ev, seenDay) ? seenDay : savedDay.get(ev.id)), day = only?.find(day => openOn(ev, day)) || (kept >= b.from && kept <= b.to ? kept : dayFor(ev)), go = goDay(ev);
+  return go > day && go <= b.to ? go : day;
+}
+// めくって出す時は、並べた日の行事として出す（毎日同じ時刻に続く行事の札と印が、前に見ていた日のままだと、並びと食い違って日付が後戻りする）
+function turnTo(ev, options) { if (ev && daily(ev)) seenDay = turnDays.get(ev); show(ev, options); }
 // list（おすすめ順）から、めくる物を選ぶ。live は、そのうち件数に数える物。lend は、足りない時に先の休みから借りてよいか
 function pickFrom(list, live, lend = false) {
   const best = withoutAside(live), all = best.length < live.length ? makeDeck(best, block) : live; // 外した後で並べ直す。並べた後に抜くと、上位3件の遠出の枠が空く
@@ -5496,16 +5513,16 @@ function refresh(keep = null, { time, still, hold } = {}) { // keep は、並べ
   if (only) checkDay();
   choose();
   if (typeof keep === "function") keep = keep();
-  const first = only ? [...deck, ...whole.deck.filter(ev => !whole.later.has(ev))] : deck; // 日で絞っている間も、期間全体の印を消さない
+  const first = only ? [...ranked, ...whole.deck.filter(ev => !whole.later.has(ev))] : ranked; // 日で絞っている間も、期間全体の印を消さない
   const all = [...new Set([...first, ...pool])], some = full || asides.length <= SCARCE ? asides : asides.filter((ev, i) => asides.findIndex(o => venueOf.get(o) === venueOf.get(ev)) === i), marked = new Set([...first, ...some]); // おすすめから外した物も、引いた地図に印だけは出す。多い月は、会場ごとに1件（おすすめの選び方の2と同じ）
   for (const v of venues) { v.here = []; v.shown = []; v.rank = Infinity; }
   all.forEach((ev, i) => { const v = venueOf.get(ev); v.here.push(ev); if (marked.has(ev)) v.shown.push(ev); v.rank = Math.min(v.rank, i); });
   grouped = "";
   showBlocks(); showGenres(); showState();
-  $("summary").textContent = `${blockText(block)}${only ? `のうち、${daysText(spanAt(only))}だけ` : ""}。${area ? "地図でしぼった範囲で、" : ""}${focus ? genreInfo(focus).label + "は" : ""}${live.length}件${deck.length - later.size < live.length ? `から、${deck.length - later.size}件を選んでいます` : ""}${later.size ? `。先の休みから${later.size}件` : ""}${weighs() ? `。${depart.name}に近い行事を先に並べています` : ""}`;
+  $("summary").textContent = `${blockText(block)}${only ? `のうち、${daysText(spanAt(only))}だけ` : ""}。${area ? "地図でしぼった範囲で、" : ""}${focus ? genreInfo(focus).label + "は" : ""}${live.length}件${deck.length - later.size < live.length ? `から、${deck.length - later.size}件を選んでいます` : ""}${later.size ? `。先の休みから${later.size}件` : ""}${weighs() && (later.size || deck.length < live.length) ? `。${depart.name}に近い行事を優先して選んでいます` : ""}`;
   phases = new Map(block.events.map(ev => [ev, phaseOf(ev, block.to)]));
   const next = (hold ? all : deck).includes(keep) ? keep : deck[0] || null;
-  show(next, { time, still: still && next === keep });
+  (next === keep ? show : turnTo)(next, { time, still: still && next === keep });
   showRows();
 }
 // おすすめが足りない時に借りてよい、この先の休みの行事。日程を確認済みの物だけ
@@ -5560,7 +5577,7 @@ function show(ev, { still = false, time } = {}) {
   if (ev && !still) lookAt(v, time);
 }
 const canTurn = () => deck.some(ev => ev !== pick);
-const turnPick = by => canTurn() && show(deck[((deck.includes(pick) ? deck.indexOf(pick) : by > 0 ? -1 : 0) + by + deck.length) % deck.length]);
+const turnPick = by => canTurn() && turnTo(deck[((deck.includes(pick) ? deck.indexOf(pick) : by > 0 ? -1 : 0) + by + deck.length) % deck.length]);
 
 // ---- 大きく出す1件 -----------------------------------------------------------
 const mainTitle = ev => ev.title.replace(/（(?:J・)?G[123]）$/, "");
@@ -5695,7 +5712,7 @@ const soonText = (ev, day) => { const n = daysFrom(today, day); return n === 0 ?
 function chance() {
   const i = deck.indexOf(pick), ev = [...deck.slice(i + 1), ...deck.slice(0, Math.max(0, i))].find(ev => canGo(ev, turnOf(ev)));
   const out = !ev && only && whole.deck.find(ev => ev !== pick && pool.includes(ev) && canGo(ev, block)); // 絞った日にもう無ければ、先の期間へ飛ぶ前に、同じ期間のほかの日へ
-  return ev ? () => show(ev) : out ? () => { only = null; refresh(out); } : (next => next && (() => setBlock(next)))(nextOpen());
+  return ev ? () => turnTo(ev) : out ? () => { only = null; refresh(out); } : (next => next && (() => setBlock(next)))(nextOpen());
 }
 // 札に書くこと。言い切ってよいのは、データにある日と時刻だけ。未確認の行事には「開催中」と書かず「予定では」と書く
 function slipOf(ev) {
@@ -6318,4 +6335,4 @@ if (location.protocol.startsWith("http") && "serviceWorker" in navigator)
 </script>
 </body>
 </html>
-<!-- build 01269f749337 -->
+<!-- build 7e7ad0ef3aa4 -->
