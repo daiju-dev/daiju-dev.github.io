@@ -6067,9 +6067,9 @@ function saveCalendar(ev, day = planOpen() || saved.has(ev.id) ? planDay(ev) : d
 }
 
 // ---- 計測 ---------------------------------------------------------------
-// 出口リンクを押した回数と、投稿のリンクから開いた回数だけを、GoatCounter で匿名に数える（D28・D92。docs/計測_実装メモ_20261224.md）。外部のスクリプトは読み込まない。
+// 開いた回数（訪問総数）と、出口リンクを押した回数と、投稿のリンクから開いた回数だけを、GoatCounter で匿名に数える（D28・D92・D100。docs/計測_実装メモ_20261224.md）。外部のスクリプトは読み込まない。
 // MEASURE_CODE が空の間は完全に休む：送らず、訪問も数えず、画面にも何も出さない。
-// 送るのは exit/<リンクの種類>/<時期>/<ジャンル>/<初回か> と src/<媒体の印> の区分だけ。行事の ID・行事名・会場名を混ぜないよう、measureExit には種類しか渡さない
+// 送るのは visit/<初回か>（訪問総数はこの合計）と exit/<リンクの種類>/<時期>/<ジャンル>/<初回か> と src/<媒体の印> の区分だけ。行事の ID・行事名・会場名を混ぜないよう、measureExit には種類しか渡さない
 const LOCAL_HOST = /^(localhost|.+\.localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])$/; // 手元で試している時は数えない
 let visit = "unknown";       // 初回は first、2回目以降は repeat、数えられない環境は unknown
 let measureStopped = false;  // 止めたことを保存できない環境でも、開いている間は効くように持つ
@@ -6098,11 +6098,12 @@ function startMeasure() {
   const n = (parseInt(store.get("visits"), 10) || 0) + 1;
   store.set("visits", n);
   if (store.get("visits") === String(n)) visit = n === 1 ? "first" : "repeat";
+  if (canMeasure()) tally("visit/" + visit); // 訪問総数の分母。初回かどうかだけを付け、ほかの情報は混ぜない（D100）
   const note = el("p"), toggle = button("", () => { measureStopped = !isMeasureStopped(); store.set("measure", measureStopped ? "off" : "on"); show(); });
   const show = () => {
     const stopped = isMeasureStopped();
     note.textContent = stopped ? "利用の集計は止めています。この端末からは送りません。いつでも再開できます。"
-      : "ログイン不要。個人を特定する情報は送りません。利用の集計をしています。出口リンクを押した回数を、リンクの種類・時期・ジャンル・初回かどうか、だけで数えます。投稿などのリンクから開いた時は、どこから来たか（リンクに付けた媒体の印）も数えます。どの行事を見たかは送りません。";
+      : "ログイン不要。個人を特定する情報は送りません。利用の集計をしています。開いた回数を、初回かどうかだけで数えます。出口リンクを押した回数を、リンクの種類・時期・ジャンル・初回かどうか、だけで数えます。投稿などのリンクから開いた時は、どこから来たか（リンクに付けた媒体の印）も数えます。どの行事を見たかは送りません。";
     toggle.textContent = stopped ? "集計を再開する" : "集計を止める";
   };
   show();
@@ -6389,4 +6390,4 @@ if (location.protocol.startsWith("http") && "serviceWorker" in navigator)
 </script>
 </body>
 </html>
-<!-- build 0db706d2dd64 -->
+<!-- build af5d89bfec79 -->
